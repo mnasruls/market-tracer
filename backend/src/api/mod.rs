@@ -81,6 +81,7 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/instruments/{symbol}/news", get(insights::asset_news))
         .route("/news", get(insights::news))
         .route("/events", get(events::list))
+        .route("/summary", get(insights::summary))
         .route("/features", get(personal::features))
         .route("/stream", get(stream::quotes));
     let mut uploads = Router::new();

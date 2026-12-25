@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { summaryQuery } from "../../api/summary";
 import { instrumentsQuery, marketsQuery, sparklinesQuery } from "../../api/client";
 import type { AssetClass, Instrument } from "../../api/types";
 import { LoadError } from "../../components/LoadError";
 import { usePins } from "../../lib/storage";
 import { useNow } from "../../lib/useNow";
 import { ComingUp } from "../events/ComingUp";
+import { MorningBrief } from "../summary/MorningBrief";
 import { MarketHours } from "./MarketHours";
 import { NewsSection } from "./NewsSection";
 import { QuoteCard } from "./QuoteCard";
@@ -19,10 +21,14 @@ export function Dashboard() {
   const instruments = useQuery(instrumentsQuery);
   const markets = useQuery(marketsQuery);
   const sparklines = useQuery(sparklinesQuery);
+  const summary = useQuery(summaryQuery);
   const [pins, togglePin] = usePins();
   const now = useNow();
 
-  if (instruments.isPending) return <Loading />;
+  // The first answer decides whether there is a brief, so the page does not
+  // jump. Prices do not wait any longer than that.
+  const briefUnknown = summary.isPending && summary.failureCount === 0;
+  if (instruments.isPending || briefUnknown) return <Loading />;
   if (instruments.isError) {
     return <LoadError what="the price list" onRetry={() => void instruments.refetch()} />;
   }
@@ -56,6 +62,9 @@ export function Dashboard() {
         <MarketHours markets={markets.data} now={now} />
       ) : (
         <div className="h-[212px] rounded-xl bg-surface" />
+      )}
+      {summary.data && (
+        <MorningBrief summary={summary.data} instruments={all} now={now} />
       )}
       <ComingUp instruments={all} />
       {sections

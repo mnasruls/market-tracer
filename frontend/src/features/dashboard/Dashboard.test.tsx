@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -42,6 +42,13 @@ const story: Story = {
   topics: ["quantum"],
   symbols: ["BTC"],
   published_at: "2026-12-25T00:00:00Z",
+};
+const summary = {
+  day: "2026-12-26",
+  created_at: "2026-12-26T00:16:00Z",
+  overview: { text: "Fund flows lead the news.", sources: [] },
+  assets: [],
+  coming_up: null,
 };
 const healthy = {
   "/instruments": instruments,
@@ -142,4 +149,13 @@ it("filters news by asset class", async () => {
   expect(
     await screen.findByText("No price-moving news found recently"),
   ).toBeInTheDocument();
+});
+
+it("shows the morning brief when there is one, and prices without it", async () => {
+  show({ ...healthy, "/summary": summary });
+  expect(await screen.findByText("Fund flows lead the news.")).toBeInTheDocument();
+  cleanup();
+  show(healthy);
+  expect(await screen.findByRole("link", { name: "BTC" })).toBeInTheDocument();
+  expect(screen.queryByText("Morning brief")).not.toBeInTheDocument();
 });

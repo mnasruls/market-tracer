@@ -2,7 +2,7 @@
 
 A dashboard with no login for tracking stock, crypto, and gold prices. It is for the owner's personal use first; a public release may come later.
 
-**Status:** Phases 1 to 5 and 8 to 12 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
+**Status:** Phases 1 to 5 and 8 to 13 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
 
 | Phase | Status |
 |---|---|
@@ -18,7 +18,7 @@ A dashboard with no login for tracking stock, crypto, and gold prices. It is for
 | 10. Portfolio | Done |
 | 11. Event calendar | Done. NVDA's next earnings date is an estimate until Nvidia announces it |
 | 12. Chart comparison and news markers | Done. An "in Rupiah" option for the comparison is not built |
-| 13. Daily AI summary | Planned, needs a budget decision |
+| 13. Daily AI summary | Built and tested against a mock. No real summary yet, because it needs the owner's API key. The week of reading is still open |
 
 ## 1. Tracked assets
 
@@ -194,11 +194,11 @@ Upcoming dates that often move prices, with a Telegram reminder the day before.
 
 A short morning brief on what moved, why it may have, and what is coming up.
 
-- **Input:** our own prices, outlook, events, and stored headlines.
+- **Input:** our own prices, events, and stored headlines. The outlook is left out, because it may not be shown without its track record.
 - **Correctness:** numbers are inserted by our code, not written by the model. Every claim links to its headline. If the service fails, the page works as before.
 - **Security:** headlines are untrusted text and may contain instructions aimed at the model. The model gets no tools, and its output is shown as plain text only.
-- **Cost:** one call a day, with a hard monthly limit. Estimate the price from current rates before building.
-- **Needs from the owner:** a choice of AI provider, an API key, and a monthly limit.
+- **Cost:** one call a day, with a hard monthly limit of $5 by default. At the prices of 26 December 2026 ($4 per million input tokens and $20 per million output tokens), a day is estimated at $0.05 to $0.08, so about $2 a month. A single call cannot cost more than about $0.40.
+- **Needs from the owner:** an API key; see [Setup](SETUP.md#7-daily-ai-summary).
 - **Done when:** a week of summaries has been read against its sources without invented facts.
 
 ### Order and dependencies
@@ -238,4 +238,7 @@ Phase 6 (VPS) is best done before or right after Phase 9.
 | Comparison ranges | One week and longer. Exchanges are open at different hours, so a one-day comparison would say nothing |
 | Dividend reminders | Sent on the last trading day that includes the dividend. The calendar day before an ex-date can be a holiday, when it is too late |
 | Alert channel | Telegram: free, reaches the phone, and was reachable from the local network on 26 December 2026 |
+| AI provider | Claude Opus 5.6 through the official Rust SDK. Chosen for accuracy with untrusted headlines, since one call a day keeps it cheap. Anthropic keeps the requests for 30 days; they hold only public data |
+| AI spending limit | $5 a month, reserved in the database before each call. The owner can change it in the settings |
+| Summary numbers | A text with any digit in it is dropped, so an invented figure cannot reach the page |
 | Language | Rules, plan, docs, and code comments are in English |

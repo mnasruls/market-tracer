@@ -5,8 +5,8 @@ use market_tracer::{
     api::{self, AppState, personal::Personal},
     config::Config,
     domain::market::Market,
-    providers::{http, telegram::Telegram},
-    services::{alerts, events, history, hub::Hub, ingest, news, task::supervise},
+    providers::{claude::Claude, http, telegram::Telegram},
+    services::{alerts, events, history, hub::Hub, ingest, news, summary, task::supervise},
     storage::{cache::Cache, database},
 };
 use tokio::{net::TcpListener, signal, time::timeout};
@@ -89,6 +89,16 @@ async fn main() -> Result<()> {
     let (tasks, token, name) = run("events");
     let (p, c, items) = (pool.clone(), client.clone(), instruments.clone());
     supervise(tasks, token, name, move || events::run(p.clone(), c.clone(), items.clone()));
+
+    if let Some(key) = &config.anthropic_api_key {
+        let claude = Claude::new(key).context("ANTHROPIC_API_KEY is not usable")?;
+        let limit = config.summary_monthly_limit;
+        let (tasks, token, name) = run("summary");
+        let (p, items) = (pool.clone(), instruments.clone());
+        supervise(tasks, token, name, move || {
+            summary::run(p.clone(), items.clone(), claude.clone(), limit)
+        });
+    }
 
     let personal = personal_settings(&config, &client)?;
     if let Some(personal) = &personal {

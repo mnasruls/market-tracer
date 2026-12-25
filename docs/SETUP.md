@@ -7,6 +7,7 @@ Everything needed to run Market Tracer on your own computer and receive price al
 | Need | For | Required |
 |---|---|---|
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Both ways of running the app | Yes |
+| Claude API key | The daily AI summary ([step 7](#7-daily-ai-summary)). Costs money | No |
 | Telegram bot token and chat ID | Alerts on your phone ([step 3](#3-connect-telegram)) | No. Without them, alerts appear on the page only |
 | [Rust](https://rustup.rs) 1.98 and [Node](https://nodejs.org) 26 | Running the backend and frontend separately | Only for option B |
 | A PostgreSQL database | Same | Only for option B. Docker brings its own for option A |
@@ -141,7 +142,27 @@ What to expect:
 
 Once Telegram is connected, reminders for rate decisions, dividends, and earnings arrive by themselves. No free source lists Indonesian dividends in advance, so add new ones under **Coming up** on the bank's page as soon as they are announced. Enter the ex-date, not the cum date.
 
-## 7. Settings
+## 7. Daily AI summary
+
+Optional, and the only part that costs money: about $2 a month, and never more than the limit you set.
+
+1. Sign in to the [Claude Console](https://platform.claude.com) and add a little credit. This account is separate from a Claude subscription.
+2. Under **API keys**, create a key for this app only.
+3. Put it in `.env` for option A, or `backend/.env` for option B:
+
+   ```sh
+   ANTHROPIC_API_KEY=sk-ant-example
+   SUMMARY_MONTHLY_LIMIT_USD=5
+   ```
+4. Restart, as in step 7 under [Connect Telegram](#3-connect-telegram).
+
+The first brief appears at the top of the dashboard about three minutes after a restart, if it is past 07:15 in Jakarta. After that there is one each morning while the backend runs. If you run both options with a key, each writes its own brief and has its own limit.
+
+For a second safety net, also set a spending limit in the Console. Treat the key like a password. Only public headlines, price changes, and event dates are sent, never your portfolio.
+
+During the first week, compare each brief with the headlines it links to.
+
+## 8. Settings
 
 | Variable | File | Meaning |
 |---|---|---|
@@ -152,8 +173,10 @@ Once Telegram is connected, reminders for rate decisions, dividends, and earning
 | `PERSONAL_FEATURES` | Both | `true` switches on alerts and the portfolio |
 | `WEB_ORIGINS` | Both | Every address you open the page at, separated by commas |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Both | Set both or neither |
+| `ANTHROPIC_API_KEY` | Both | Switches on the daily AI summary |
+| `SUMMARY_MONTHLY_LIMIT_USD` | Both | The most the summary may cost in a calendar month. `5` unless set |
 
-## 8. Problems
+## 9. Problems
 
 | Problem | Cause and fix |
 |---|---|
@@ -164,4 +187,5 @@ Once Telegram is connected, reminders for rate decisions, dividends, and earning
 | `telegram-chat-id.sh` finds no messages | Send the bot a new message. Telegram keeps them for 24 hours |
 | "Port 5173 is already in use" or "Address already in use" | The service already runs in another terminal. Stop it there |
 | "Cannot connect to the Docker daemon" | Start Docker Desktop |
+| No morning brief | It is before 07:15 in Jakarta, the key is missing, or a limit was reached. Look for "daily summary" in the backend log |
 | Prices load but charts are empty | History is still downloading. Wait a minute and reload |

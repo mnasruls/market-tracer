@@ -10,6 +10,7 @@ A personal dashboard for tracking stock, crypto, and gold prices as they move.
 - News dots and dividend dates on the price charts.
 - A technical outlook for each asset, with its own track record.
 - Upcoming central bank meetings, dividends, and earnings, with Telegram reminders.
+- An optional morning brief written by AI, with a link to the headline behind every claim.
 - News on topics that can move prices, by asset and asset class.
 - Price alerts, on the page and by Telegram.
 - A portfolio with profit and loss in Rupiah, split into price and currency gains.
@@ -20,7 +21,7 @@ A personal dashboard for tracking stock, crypto, and gold prices as they move.
 
 ## Run it
 
-First time? Follow [Setup from zero](docs/SETUP.md). It covers what to install, both ways to run the app, and Telegram.
+First time? Follow [Setup from zero](docs/SETUP.md). It covers what to install, both ways to run the app, Telegram, and the AI summary.
 
 Everything in Docker, at http://127.0.0.1:8088:
 

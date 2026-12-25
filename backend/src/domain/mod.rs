@@ -9,4 +9,5 @@ pub mod news;
 pub mod outlook;
 pub mod portfolio;
 pub mod quote;
+pub mod summary;
 pub mod trade_csv;

@@ -5,15 +5,19 @@ use axum::{
     extract::{Path, Query, State, rejection::QueryRejection},
     response::Response,
 };
-use chrono::Utc;
+use chrono::{TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::{AppState, error::ApiError, handlers::json_response};
 use crate::{
-    domain::outlook::{self, Outlook},
+    domain::{
+        event::jakarta_date,
+        outlook::{self, Outlook},
+    },
     storage::{
         database,
         news::{self, Story},
+        summary::{self, Stored},
     },
 };
 
@@ -87,4 +91,10 @@ pub async fn asset_news(
 ) -> Result<Json<Vec<Story>>, ApiError> {
     let item = state.instrument(&symbol).ok_or(ApiError::NotFound("unknown symbol"))?;
     Ok(Json(news::latest(&state.pool, &[&item.symbol], MAX_ASSET_STORIES).await?))
+}
+
+/// The newest daily summary, or null when there is none from today or yesterday.
+pub async fn summary(State(state): State<AppState>) -> Result<Json<Option<Stored>>, ApiError> {
+    let yesterday = jakarta_date(Utc::now()) - TimeDelta::days(1);
+    Ok(Json(summary::latest(&state.pool, yesterday).await?))
 }

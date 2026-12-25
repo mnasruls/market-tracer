@@ -1,6 +1,7 @@
 use std::{env, net::SocketAddr, str::FromStr};
 
 use anyhow::{Context, Result};
+use rust_decimal::Decimal;
 
 /// Settings from the environment. Not `Debug`, so URLs with passwords cannot
 /// be logged by accident.
@@ -20,6 +21,10 @@ pub struct Config {
     pub web_origins: Vec<String>,
     pub telegram_bot_token: Option<String>,
     pub telegram_chat_id: Option<String>,
+    /// Switches on the daily summary, which costs money.
+    pub anthropic_api_key: Option<String>,
+    /// The most the summary may cost in a calendar month, in US dollars.
+    pub summary_monthly_limit: Decimal,
 }
 
 impl Config {
@@ -36,6 +41,8 @@ impl Config {
             web_origins: list("WEB_ORIGINS"),
             telegram_bot_token: optional("TELEGRAM_BOT_TOKEN"),
             telegram_chat_id: optional("TELEGRAM_CHAT_ID"),
+            anthropic_api_key: optional("ANTHROPIC_API_KEY"),
+            summary_monthly_limit: parsed("SUMMARY_MONTHLY_LIMIT_USD", "5")?,
         })
     }
 }

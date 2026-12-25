@@ -61,6 +61,7 @@ Docs describe only what exists. Clearly mark anything still planned.
 - Every outbound call has a timeout and a response size limit.
 - Every new API endpoint needs a rate limit. Endpoints that write or return personal data go behind `api/personal.rs`, with its origin check and `PERSONAL_FEATURES` switch.
 - Never present delayed data as Live.
+- Text from a language model never contains numbers of its own, always links its sources, and is shown as plain text. Paid API calls go through the spending limit in `storage/summary.rs`.
 - Never show a market lean without the note "This is analysis only, not financial advice." and its track record. Do not word it as advice to buy or sell.
 - Do not expose the app to the open internet before the public release work in `docs/PLAN.md`.
 

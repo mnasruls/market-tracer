@@ -30,6 +30,7 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | `domain/portfolio.rs`, `domain/trade_csv.rs` | Holdings and profit from recorded trades, and the CSV format |
 | `domain/event.rs`, `services/events.rs` | The event calendar and its reminders |
 | `data/events.csv` | Dates kept by hand |
+| `domain/summary.rs`, `services/summary.rs` | The daily summary: its instructions, the checks on its text, and when it is written |
 | `services/task.rs` | Restarts failed jobs; reconnect delays |
 | `storage/` | Postgres queries and the Redis cache |
 | `api/` | Routes, event stream, rate limits, errors |
@@ -49,6 +50,7 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | Fed meetings | federalreserve.gov calendar page | Daily |
 | Past dividends | Yahoo Finance | Daily |
 | News | Google News RSS | Two searches per asset every 30 min |
+| Daily summary text | Claude API (`claude-opus-5-6`) through the official Rust SDK | Once a day, only with a key |
 
 A full candle sync runs at startup and every 24 hours. It also picks up stock-split adjustments.
 
@@ -109,6 +111,17 @@ IDX and Nasdaq holidays are listed in `domain/holidays.rs`. **IDX is covered thr
 - Reminders are sent from 09:00 Jakarta time on the day before, or on the last trading day that includes a dividend. They use the same delivery queue as alerts and need `PERSONAL_FEATURES=true`.
 - Unconfirmed dates are labelled as estimates everywhere.
 
+### Daily summary
+
+- Off unless `ANTHROPIC_API_KEY` is set. Without a summary, the dashboard simply has no brief.
+- Written from 07:15 Jakarta time, when New York has closed and the crypto day (UTC) is complete. A computer that was asleep catches up later the same day. It waits until yesterday's prices and at least one headline from the last 72 hours are stored.
+- The service receives each asset's last daily change, up to 6 headlines per asset with their publishers, and the events of the next 7 days. It never receives the portfolio, alerts, or anything else about the owner.
+- The technical outlook is not sent, because a lean may not be shown without its track record.
+- **The model writes sentences only.** Prices, percentages, dates, and links are added by our code. A text is dropped when it contains a digit, "percent", markup, or a link, is longer than 400 characters, cites nothing, cites an unknown id, or cites a headline about another asset. These checks cannot tell whether a sentence describes its headline correctly, so the page links every source and says that AI can be wrong.
+- **Spending:** `summary_calls` records each request at its highest possible cost before it is sent, and corrects it when the reply arrives. A request that could pass `SUMMARY_MONTHLY_LIMIT_USD` is not sent. A lost reply keeps the highest cost.
+- At most two paid requests a day, at least 30 minutes apart. The second is made only when the first gives nothing usable. Requests the service refuses, or that never reach it, are free and may be repeated.
+- The prices per token are constants in `providers/claude.rs`. **Update them together with the model.** There is no automatic fallback to another model, because its price would break the limit.
+
 ### Portfolio
 
 - Only transactions are stored. `domain/portfolio.rs` replays them for every request, so holdings can never disagree with them.
@@ -136,6 +149,7 @@ Prices are decimal strings and times are UTC.
 | `GET /api/v1/instruments/{symbol}/news` | Up to 300 stored stories about one asset, to mark its chart |
 | `GET /api/v1/news` | 12 newest stories. Optional `symbol` or `asset_class` |
 | `GET /api/v1/events` | Dates in the next 120 days and missing years. With `symbol`, only what concerns that asset, plus its past dividends |
+| `GET /api/v1/summary` | The newest daily summary from today or yesterday, or null |
 | `GET /api/v1/stream` | Server-sent events: one `snapshot`, then a `quote` per update |
 | `GET /api/v1/features` | Whether personal features are on |
 | `GET /api/v1/alerts` | Alerts and the 20 newest messages |
@@ -164,6 +178,8 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 - `alerts`: at most 50 rows, with their armed state.
 - `alert_events`: one row per fired alert, with its message and delivery state. Kept after the alert is deleted.
 - `events`: one row per kind, asset, and date, with its source and origin.
+- `summaries`: one checked summary per day in Jakarta, as JSON.
+- `summary_calls`: every request to the Claude API with its cost in US dollars.
 - `transactions`: purchases and sales, at most 2,000.
 - Redis keys: `quote:{symbol}` (no expiry), `candles:{symbol}:{range}` (1 min for `1d`, otherwise 5 min), `sparklines` (1 min), `outlook:{symbol}` (5 min).
 - If Redis is down, prices still flow from memory and charts read Postgres.
@@ -179,6 +195,7 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 | `features/detail/` | Asset page, chart, data table |
 | `features/alerts/` | Alert form and the alerts page |
 | `features/events/` | Upcoming dates and the form to add one |
+| `features/summary/` | The morning brief on the dashboard |
 | `features/portfolio/` | Portfolio page, transaction form, import and export |
 | `components/`, `lib/` | Shared UI, formatting, theme, and pins |
 | `index.css` | Design tokens for the dark and light themes |
@@ -196,7 +213,8 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 - Symbols and ranges are checked against known values. Users never influence outbound URLs.
 - Alert and portfolio routes require a `Host` from `WEB_ORIGINS`, which stops DNS rebinding. Writes also require a matching `Origin`, which stops other websites from writing through the owner's browser. Neither replaces a login: anyone who can open the page can see the portfolio and manage alerts. Their responses are never cached.
 - Telegram messages go only to the chat in the settings. The bot token is part of Telegram's URLs, so URLs are removed from request errors.
+- Headlines are untrusted text, and one could try to instruct the model that writes the summary. The model has no tools, its text is checked as described above, and the page shows it as plain text. The API key stays in the backend.
 - Request bodies are limited to 1 KB, except for the CSV import.
-- Outbound calls are HTTPS only, without redirects, with timeouts and a 4 MB limit.
+- Outbound calls are HTTPS only, without redirects, with timeouts and a limit of 4 MB (1 MB for the Claude API).
 - In production the app's database role cannot change the schema, and Postgres and Redis are on a network with no outside access.
 - nginx sets a strict content security policy and overwrites `X-Real-IP`, which the backend trusts only when `TRUST_PROXY=true`.

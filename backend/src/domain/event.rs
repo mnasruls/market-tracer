@@ -106,8 +106,9 @@ impl Event {
         local >= from.and_time(morning) && !begun
     }
 
-    /// Plain text for Telegram.
-    pub fn reminder(&self, item: Option<&Instrument>) -> String {
+    /// What happens and when, such as "Bank Indonesia interest rate decision"
+    /// and "Wed 20 Jan".
+    pub fn describe(&self, item: Option<&Instrument>) -> (String, String) {
         let name = item.map(|item| format!("{} ({})", item.name, item.symbol)).unwrap_or_default();
         let what = match self.kind {
             Kind::Fed => "US Federal Reserve interest rate decision".into(),
@@ -125,6 +126,12 @@ impl Event {
         if !self.confirmed {
             when += " (estimated date)";
         }
+        (what, when)
+    }
+
+    /// Plain text for Telegram.
+    pub fn reminder(&self, item: Option<&Instrument>) -> String {
+        let (what, when) = self.describe(item);
         let mut lines = vec![format!("Coming up: {what}"), when];
         if let (Some(amount), Some(item)) = (self.amount, item) {
             let decimals = item.price_decimals.max(amount.normalize().scale() as i16);
