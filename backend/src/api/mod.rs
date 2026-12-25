@@ -3,6 +3,7 @@ pub mod handlers;
 pub mod insights;
 pub mod limits;
 pub mod personal;
+pub mod portfolio;
 pub mod stream;
 
 use std::{sync::Arc, time::Duration};
@@ -12,7 +13,7 @@ use axum::{
     Router,
     http::{HeaderValue, Method, StatusCode, header},
     middleware,
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
 };
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -79,15 +80,28 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/news", get(insights::news))
         .route("/features", get(personal::features))
         .route("/stream", get(stream::quotes));
+    let mut uploads = Router::new();
     if let Some(settings) = state.personal.clone() {
+        let guard = middleware::from_fn_with_state(settings, personal::guard);
         let routes = Router::new()
             .route("/alerts", get(personal::list).post(personal::create))
             .route("/alerts/{id}", patch(personal::update).delete(personal::delete))
             .route("/alerts/test", post(personal::test_message))
-            .layer(middleware::from_fn_with_state(settings, personal::guard));
+            .route("/portfolio", get(portfolio::show))
+            .route("/portfolio/transactions", post(portfolio::create))
+            .route("/portfolio/transactions/{id}", delete(portfolio::delete))
+            .route("/portfolio/export", get(portfolio::export))
+            .route("/portfolio/rate", get(portfolio::past_rate))
+            .layer(guard.clone());
         api = api.merge(routes);
+        uploads = Router::new()
+            .route("/portfolio/import", post(portfolio::import))
+            .layer(guard)
+            .layer(RequestBodyLimitLayer::new(portfolio::IMPORT_LIMIT));
     }
     let api = api
+        .layer(RequestBodyLimitLayer::new(1024))
+        .merge(uploads)
         .fallback(handlers::not_found)
         .layer(middleware::from_fn_with_state(limiter, limits::enforce))
         .layer(middleware::from_fn_with_state(trust_proxy, limits::identify));
@@ -99,7 +113,6 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/health/ready", get(handlers::ready))
         .route("/metrics", get(handlers::metrics))
         .with_state(state)
-        .layer(RequestBodyLimitLayer::new(1024))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::SERVICE_UNAVAILABLE,
             Duration::from_secs(10),

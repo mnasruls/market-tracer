@@ -9,6 +9,7 @@ A personal dashboard for tracking stock, crypto, and gold prices as they move.
 - A technical outlook for each asset, with its own track record.
 - News on topics that can move prices, by asset and asset class.
 - Price alerts, on the page and by Telegram.
+- A portfolio with profit and loss in Rupiah, split into price and currency gains.
 - Gold in USD per ounce and IDR per gram.
 - A 24-hour view of which markets are open.
 

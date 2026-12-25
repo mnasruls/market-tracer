@@ -4,48 +4,13 @@
 
 mod common;
 
-use axum::{
-    body::Body,
-    http::{Request, StatusCode},
-};
-use common::{App, NO_REDIS, app_with, build, get, quote};
-use http_body_util::BodyExt;
+use axum::http::StatusCode;
+use common::{App, NO_REDIS, ORIGIN, app_with, call, get, personal_app, quote};
 use market_tracer::{
-    api::personal::Personal,
     providers::ProviderError,
     services::alerts,
     storage::{alerts as alert_store, database},
 };
-use serde_json::Value;
-use tower::ServiceExt;
-
-const ORIGIN: &str = "http://127.0.0.1:8088";
-
-async fn personal_app() -> App {
-    let personal = Personal { web_origins: vec![ORIGIN.into()], telegram: None };
-    build(NO_REDIS, Some(personal)).await
-}
-
-async fn call(
-    app: &App,
-    method: &str,
-    path: &str,
-    origin: &str,
-    body: &str,
-) -> (StatusCode, Value) {
-    let request = Request::builder()
-        .method(method)
-        .uri(path)
-        .header("host", "127.0.0.1:8088")
-        .header("origin", origin)
-        .header("content-type", "application/json")
-        .body(Body::from(body.to_owned()))
-        .unwrap();
-    let response = app.router.clone().oneshot(request).await.unwrap();
-    let status = response.status();
-    let body = response.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
-}
 
 #[tokio::test]
 async fn alerts_do_not_exist_unless_switched_on() {

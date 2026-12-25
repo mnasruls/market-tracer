@@ -6,12 +6,10 @@ use serde::Deserialize;
 use super::{ProviderError, decimal, http::fetch_json};
 use crate::domain::{
     market::Market,
-    quote::{ChangeBasis, Converted, PriceBasis, Quote, Source},
+    quote::{ChangeBasis, Converted, GRAMS_PER_OUNCE, PriceBasis, Quote, Source},
 };
 
 const BASE_URL: &str = "https://api.gold-api.com/price/";
-/// Grams per troy ounce.
-const GRAMS_PER_OUNCE: Decimal = Decimal::from_parts(311_034_768, 0, 0, false, 7);
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

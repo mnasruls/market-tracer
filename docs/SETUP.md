@@ -122,7 +122,22 @@ What to expect:
 - IDX alerts arrive about 10 minutes late, like the prices.
 - Alerts work only while the backend runs. They stop when the computer sleeps.
 
-## 5. Settings
+## 5. Record your portfolio
+
+1. Open **Portfolio** and fill in **Add a transaction**. For foreign assets the exchange rate of that day is filled in for you; replace it if your broker used another.
+2. To enter many at once, use **Import CSV** with this format. Leave `usd_idr` empty for Indonesian stocks:
+
+   ```csv
+   date,symbol,side,quantity,price,currency,fee,usd_idr
+   2026-01-05,BBRI,buy,500,3800,IDR,2850,
+   2026-02-10,BTC,buy,0.01,1500000000,IDR,0,16800
+   2026-03-02,XAU,buy,10,2400000,IDR,0,16750
+   ```
+
+   Quantities are shares (not lots), coins, or grams of gold. Prices are per share, coin, or gram, without thousands separators. Dollar assets accept `IDR` or their own currency: `USDT` for crypto, `USD` for Nvidia and gold.
+3. Use **Export CSV** now and then to keep a copy.
+
+## 6. Settings
 
 | Variable | File | Meaning |
 |---|---|---|
@@ -130,15 +145,15 @@ What to expect:
 | `WEB_ADDR` | `.env` | Address the page is published on |
 | `DATABASE_URL`, `REDIS_URL` | `backend/.env` | Database and cache |
 | `BIND_ADDR`, `CORS_ORIGIN` | `backend/.env` | Backend address, and the frontend's address |
-| `PERSONAL_FEATURES` | Both | `true` switches on alerts |
+| `PERSONAL_FEATURES` | Both | `true` switches on alerts and the portfolio |
 | `WEB_ORIGINS` | Both | Every address you open the page at, separated by commas |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Both | Set both or neither |
 
-## 6. Problems
+## 7. Problems
 
 | Problem | Cause and fix |
 |---|---|
-| No **Alerts** link in the header | `PERSONAL_FEATURES` is not `true`, or the backend was not restarted |
+| No **Portfolio** or **Alerts** link in the header | `PERSONAL_FEATURES` is not `true`, or the backend was not restarted |
 | "open this page at an address listed in WEB_ORIGINS" | Add the exact address from your browser, including `http://` and the port, to `WEB_ORIGINS` |
 | The backend stops with "set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or neither" | Fill in the missing one |
 | The test message fails | Recheck both values, and send your bot a message first |

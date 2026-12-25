@@ -6,4 +6,6 @@ pub mod instrument;
 pub mod market;
 pub mod news;
 pub mod outlook;
+pub mod portfolio;
 pub mod quote;
+pub mod trade_csv;

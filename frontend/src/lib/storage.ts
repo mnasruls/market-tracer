@@ -51,3 +51,13 @@ export function usePins(): [string[], (symbol: string) => void] {
   };
   return [pins, toggle];
 }
+
+/** Whether money amounts are hidden, for example when others can see the screen. */
+export function useHiddenAmounts(): [boolean, () => void] {
+  const [hidden, setHidden] = useState(() => read("hide-amounts") === "true");
+  const toggle = () => {
+    write("hide-amounts", String(!hidden));
+    setHidden(!hidden);
+  };
+  return [hidden, toggle];
+}

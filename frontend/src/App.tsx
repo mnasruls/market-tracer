@@ -6,6 +6,7 @@ import { useConnection } from "./api/quotes";
 import { Header } from "./components/Header";
 import { AlertsPage } from "./features/alerts/AlertsPage";
 import { Dashboard } from "./features/dashboard/Dashboard";
+import { PortfolioPage } from "./features/portfolio/PortfolioPage";
 import { useTheme } from "./lib/storage";
 
 // The chart library is only needed on this page.
@@ -22,7 +23,7 @@ export function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         connection={connection}
-        showAlerts={personal}
+        showPersonal={personal}
       />
       {connection === "lost" && (
         <p
@@ -38,6 +39,7 @@ export function App() {
             <Route index element={<Dashboard />} />
             <Route path="asset/:symbol" element={<Detail theme={theme} />} />
             {personal && <Route path="alerts" element={<AlertsPage />} />}
+            {personal && <Route path="portfolio" element={<PortfolioPage />} />}
             <Route path="*" element={features.isPending ? null : <NotFound />} />
           </Routes>
         </Suspense>

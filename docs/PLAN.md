@@ -2,7 +2,7 @@
 
 A dashboard with no login for tracking stock, crypto, and gold prices. It is for the owner's personal use first; a public release may come later.
 
-**Status:** Phases 1 to 5, 8, and 9 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
+**Status:** Phases 1 to 5 and 8 to 10 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
 
 | Phase | Status |
 |---|---|
@@ -15,7 +15,7 @@ A dashboard with no login for tracking stock, crypto, and gold prices. It is for
 | 7. Optional | Not started |
 | 8. Outlook and news | Done |
 | 9. Price alerts by Telegram | Built. Sending a real Telegram message is not yet verified, because it needs the owner's bot token |
-| 10. Portfolio | Planned |
+| 10. Portfolio | Done |
 | 11. Event calendar | Planned |
 | 12. Chart comparison and news markers | Planned |
 | 13. Daily AI summary | Planned, needs a budget decision |
@@ -161,6 +161,7 @@ Holdings with profit and loss, live in Rupiah.
   - The exchange rate at purchase is stored, so currency gains are not mistaken for price gains.
   - Delayed and closed prices keep their labels. Tax and dividends are not included at first.
 - **Security:** same protections as Phase 9. Amounts can be hidden with one click. Backups contain this data, so they must be stored privately.
+- **Not included:** stock splits. Older purchases are entered with today's share count and price.
 - **Done when:** results match a hand-calculated example for each currency, including partial sales and fees, and a CSV export restores the same holdings.
 
 ### Phase 11: Event calendar
@@ -231,5 +232,8 @@ Phase 6 (VPS) is best done before or right after Phase 9.
 | News source | Google News RSS. Its terms allow personal, non-commercial use only, so it must be replaced before a public release |
 | Personal data without a login | Alerts and the portfolio are protected by private network access and are off by default. Adding a login is needed before anyone else uses them |
 | Alerts without Telegram | They still fire and are listed on the page, so the feature works before a bot exists |
+| Portfolio values | Calculated in the backend and polled every 5 seconds, so money is never handled as floats in the browser |
+| Gold quantities | Grams only, because local gold is sold by the gram |
+| CSV import | Adds only rows that are not recorded yet, so it both restores and extends a portfolio |
 | Alert channel | Telegram: free, reaches the phone, and was reachable from the local network on 26 December 2026 |
 | Language | Rules, plan, docs, and code comments are in English |

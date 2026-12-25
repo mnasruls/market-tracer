@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::market::Market;
 
+/// Grams per troy ounce.
+pub const GRAMS_PER_OUNCE: Decimal = Decimal::from_parts(311_034_768, 0, 0, false, 7);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {

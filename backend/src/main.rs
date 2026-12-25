@@ -132,7 +132,7 @@ fn personal_settings(config: &Config, client: &reqwest::Client) -> Result<Option
         _ => anyhow::bail!("set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or neither"),
     };
     info!(telegram = telegram.is_some(), "personal features are on");
-    Ok(Some(Personal { web_origins: config.web_origins.clone(), telegram }))
+    Ok(Some(Personal { web_origins: config.web_origins.clone(), telegram, client: client.clone() }))
 }
 
 fn init_logging(json: bool) {

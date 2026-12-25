@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 import type { Connection } from "../api/quoteStore";
 import type { Theme } from "../lib/storage";
 
@@ -6,7 +6,7 @@ interface Props {
   theme: Theme;
   onToggleTheme: () => void;
   connection: Connection;
-  showAlerts: boolean;
+  showPersonal: boolean;
 }
 
 const CONNECTION: Record<Connection, { label: string; dot: string }> = {
@@ -15,7 +15,10 @@ const CONNECTION: Record<Connection, { label: string; dot: string }> = {
   lost: { label: "Reconnecting", dot: "bg-down" },
 };
 
-export function Header({ theme, onToggleTheme, connection, showAlerts }: Props) {
+const navLink = ({ isActive }: { isActive: boolean }) =>
+  isActive ? "text-gold" : "hover:text-gold";
+
+export function Header({ theme, onToggleTheme, connection, showPersonal }: Props) {
   const { label, dot } = CONNECTION[connection];
   return (
     <header className="flex items-center gap-4 py-5">
@@ -30,12 +33,17 @@ export function Header({ theme, onToggleTheme, connection, showAlerts }: Props) 
             strokeLinejoin="round"
           />
         </svg>
-        Market Tracer
+        <span className={showPersonal ? "max-sm:sr-only" : ""}>Market Tracer</span>
       </Link>
-      {showAlerts && (
-        <Link to="/alerts" className="text-sm font-medium hover:text-gold">
-          Alerts
-        </Link>
+      {showPersonal && (
+        <nav aria-label="Personal" className="flex gap-4 text-sm font-medium">
+          <NavLink to="/portfolio" className={navLink}>
+            Portfolio
+          </NavLink>
+          <NavLink to="/alerts" className={navLink}>
+            Alerts
+          </NavLink>
+        </nav>
       )}
       <span role="status" className="flex items-center gap-2 text-sm text-muted">
         <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />

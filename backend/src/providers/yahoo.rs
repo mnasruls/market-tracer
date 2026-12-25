@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, NaiveDate, TimeDelta, TimeZone, Utc};
 use reqwest::Client;
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -72,6 +72,25 @@ pub async fn fetch_chart(
     first_chart(fetch_json(request).await?)
 }
 
+/// Rupiah per dollar at the close of a date, or of the last trading day before.
+/// Rounded to whole Rupiah.
+pub async fn usd_idr_on(client: &Client, date: NaiveDate) -> Result<Decimal, ProviderError> {
+    let midnight = date.and_time(chrono::NaiveTime::MIN).and_utc();
+    // Two weeks covers the longest gap between trading days.
+    let start = (midnight - TimeDelta::days(14)).timestamp().to_string();
+    let end = (midnight + TimeDelta::days(1)).timestamp().to_string();
+    let request = client.get(format!("{BASE_URL}IDR=X")).query(&[
+        ("interval", "1d"),
+        ("period1", &start),
+        ("period2", &end),
+    ]);
+    first_chart(fetch_json(request).await?)?
+        .close_on(date)
+        .map(|rate| rate.round())
+        .filter(|rate| *rate > Decimal::ZERO)
+        .ok_or(ProviderError::Data("no rate near that date"))
+}
+
 fn first_chart(response: Response) -> Result<Chart, ProviderError> {
     response
         .chart
@@ -110,6 +129,17 @@ impl Chart {
         }
         let previous = price.checked_div(Decimal::ONE + pct / Decimal::ONE_HUNDRED)?;
         Some(((price - previous).round_dp(2), pct))
+    }
+
+    /// The last daily close on or before a date, for a currency pair.
+    fn close_on(&self, date: NaiveDate) -> Option<Decimal> {
+        let closes = &self.indicators.quote.first()?.close;
+        let mut days = self.timestamp.iter().zip(closes).filter_map(|(&time, close)| {
+            // Days start at midnight in London, which is 23:00 UTC in summer.
+            let day = (unix(time).ok()? + TimeDelta::hours(12)).date_naive();
+            (day <= date).then_some((*close)?)
+        });
+        days.next_back().and_then(decimal)
     }
 
     /// Builds a quote. The chart must have been fetched with a one-day range.
@@ -281,5 +311,18 @@ mod tests {
     fn reports_unknown_symbols_as_errors() {
         let json = include_str!("../../tests/fixtures/yahoo_error.json");
         assert!(first_chart(serde_json::from_str(json).unwrap()).is_err());
+    }
+
+    #[test]
+    fn finds_the_rate_on_or_before_a_date_in_summer() {
+        let json = include_str!("../../tests/fixtures/yahoo_usd_idr_july.json");
+        let chart = first_chart(serde_json::from_str(json).unwrap()).unwrap();
+        let on = |date: &str| chart.close_on(date.parse().unwrap());
+        let friday = Some(18_125.into());
+        assert_eq!(on("2026-07-10"), friday);
+        assert_eq!(on("2026-07-12"), friday, "Sunday uses Friday");
+        assert_eq!(on("2026-07-13"), Some(18_065.into()));
+        assert_eq!(on("2026-07-15"), Some(18_157.into()));
+        assert_eq!(on("2020-01-01"), None);
     }
 }

@@ -1,19 +1,10 @@
 import type { AlertCondition, Instrument, PriceAlert } from "../../api/types";
 import { formatPrice } from "../../lib/format";
+import { parsePositive } from "../../lib/number";
 
-/**
- * Reads a typed target as a decimal string, or null when it is not one.
- *
- * Rupiah prices have no decimals, so "2.900" and "2,900" both mean 2900.
- * Elsewhere a comma groups thousands and a dot marks decimals.
- */
+/** Reads a typed price or percentage, or null when it is unclear. */
 export function parseTarget(text: string, condition: AlertCondition, currency: string) {
-  const whole = condition !== "move" && currency === "IDR";
-  const cleaned = text.trim().replace(whole ? /[.,\s]/g : /[,\s]/g, "");
-  if (!/^\d+(\.\d+)?$/.test(cleaned) || Number(cleaned) <= 0) return null;
-  // A single decimal comma, as in "2,5%", must not turn into 25.
-  if (!whole && /,(?!\d{3}(\D|$))/.test(text)) return null;
-  return cleaned;
+  return parsePositive(text, condition !== "move" && currency === "IDR");
 }
 
 export function describe(

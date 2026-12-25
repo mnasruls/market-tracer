@@ -46,6 +46,8 @@ docker compose up -d --build --wait
 ./scripts/verify-backup.sh backups/FILE.dump         # restores into a throwaway database
 ```
 
+Backups contain your portfolio, so store them privately and never in Git. The portfolio page can also export its transactions as CSV.
+
 Run the backup daily with cron, and copy `backups/` to another machine. Price history can be downloaded again, except 5-minute candles older than about a month.
 
 ## Metrics

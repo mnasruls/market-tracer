@@ -118,3 +118,33 @@ pub fn quote(symbol: &str, price: i64) -> Quote {
         received_at: now,
     }
 }
+
+pub const ORIGIN: &str = "http://127.0.0.1:8088";
+
+/// An app with personal features on and Telegram not set up.
+pub async fn personal_app() -> App {
+    let client = reqwest::Client::new();
+    let personal = Personal { web_origins: vec![ORIGIN.into()], telegram: None, client };
+    build(NO_REDIS, Some(personal)).await
+}
+
+pub async fn call(
+    app: &App,
+    method: &str,
+    path: &str,
+    origin: &str,
+    body: &str,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header("host", "127.0.0.1:8088")
+        .header("origin", origin)
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_owned()))
+        .unwrap();
+    let response = app.router.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+}

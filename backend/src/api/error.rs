@@ -10,6 +10,8 @@ use tracing::error;
 pub enum ApiError {
     NotFound(&'static str),
     BadRequest(&'static str),
+    /// Like `BadRequest`, for messages that name the user's own input.
+    Invalid(String),
     TooManyRequests,
     Forbidden(&'static str),
     Conflict(&'static str),
@@ -26,6 +28,10 @@ impl<E: Into<anyhow::Error>> From<E> for ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, message) = match self {
+            Self::Invalid(message) => {
+                return (StatusCode::BAD_REQUEST, Json(json!({ "error": message })))
+                    .into_response();
+            }
             Self::NotFound(message) => (StatusCode::NOT_FOUND, message),
             Self::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
             Self::Forbidden(message) => (StatusCode::FORBIDDEN, message),

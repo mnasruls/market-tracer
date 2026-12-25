@@ -71,3 +71,24 @@ export function newsQuery(filter: NewsFilter) {
     refetchInterval: 15 * MINUTE,
   });
 }
+
+/** Sends a change and returns the reply, or throws the server's explanation. */
+export async function send(
+  method: string,
+  path: string,
+  body?: object | string,
+): Promise<Response> {
+  const text = typeof body === "string";
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: body
+      ? { "Content-Type": text ? "text/csv" : "application/json" }
+      : undefined,
+    body: text ? body : body && JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const reply = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(reply?.error ?? `Request failed with status ${response.status}`);
+  }
+  return response;
+}

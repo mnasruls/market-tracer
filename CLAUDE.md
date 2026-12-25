@@ -51,6 +51,8 @@ Docs describe only what exists. Clearly mark anything still planned.
 - Parser tests use fixtures of real responses (`backend/tests/fixtures`), not network calls.
 - Every behavior change comes with a unit test. API and SQL changes also need an integration test in `backend/tests/`.
 
+- Money totals are calculated in the backend with `Decimal`. The frontend only formats them.
+
 ## Security
 
 - Never commit secrets. Never send API keys to the frontend or logs.

@@ -27,6 +27,7 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | `services/history.rs` | Candle backfill, updates, and pruning |
 | `services/news.rs` | News searches every 30 minutes |
 | `domain/alert.rs`, `services/alerts.rs` | When alerts fire, their messages, and delivery |
+| `domain/portfolio.rs`, `domain/trade_csv.rs` | Holdings and profit from recorded trades, and the CSV format |
 | `services/task.rs` | Restarts failed jobs; reconnect delays |
 | `storage/` | Postgres queries and the Redis cache |
 | `api/` | Routes, event stream, rate limits, errors |
@@ -42,6 +43,7 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | USD/IDR | Yahoo Finance | Every 5 min |
 | Crypto candles | Binance spot | Every 5 min |
 | Stock and gold candles | Yahoo Finance | Every 5 min while the market is active |
+| Past USD/IDR | Yahoo Finance | On request, to fill in the transaction form |
 | News | Google News RSS | Two searches per asset every 30 min |
 
 A full candle sync runs at startup and every 24 hours. It also picks up stock-split adjustments.
@@ -87,6 +89,18 @@ IDX and Nasdaq holidays are listed in `domain/holidays.rs`. **IDX is covered thr
 - A perpetual price must pass the target by the same margin to fire, so a switch from spot does not look like a move.
 - Messages are sent separately, with retries after 5 seconds up to about 10 minutes, for 6 hours. A rejected token or chat is not retried. A crash between sending and recording can repeat a message.
 
+### Portfolio
+
+- Only transactions are stored. `domain/portfolio.rs` replays them for every request, so holdings can never disagree with them.
+- The method is average cost, with fees included. Trades have no time of day, so purchases count before sales on the same date.
+- Quantities are shares, coins, or grams of gold. The form converts IDX lots to shares. Gold is valued at the spot price per gram, not a shop's price.
+- Each amount is tracked in Rupiah and in the asset's own currency (USDT counts as a dollar), using the exchange rate stored with the trade. The currency gain is the dollar cost times the change in the rate; the rest of the profit is the price gain.
+- The current rate comes from the gold job, which refreshes it every 5 minutes. Without a rate or a price, a holding is left out of the totals and named in `unpriced`.
+- "Latest change" applies each asset's own percentage change to what is held now, and ignores moves in the exchange rate.
+- Adding, importing, and deleting take a database lock and replay the trades first. Anything that would sell more than was held on that date is refused.
+- Importing skips rows that are already recorded, so the same file can be imported twice. It adds every new row or none.
+- Stock splits, dividends, and tax are not handled. Shares bought before a split must be entered with today's share count and price.
+
 ## API
 
 Prices are decimal strings and times are UTC.
@@ -107,10 +121,16 @@ Prices are decimal strings and times are UTC.
 | `PATCH /api/v1/alerts/{id}` | Pauses or resumes with `{"paused": true}` |
 | `DELETE /api/v1/alerts/{id}` | Deletes an alert |
 | `POST /api/v1/alerts/test` | Sends a test message to Telegram |
+| `GET /api/v1/portfolio` | Totals, holdings, exchange rate, and transactions |
+| `POST /api/v1/portfolio/transactions` | Records a purchase or sale |
+| `DELETE /api/v1/portfolio/transactions/{id}` | Deletes one |
+| `GET /api/v1/portfolio/rate?date=` | USD/IDR on a past date |
+| `GET /api/v1/portfolio/export` | All transactions as CSV |
+| `POST /api/v1/portfolio/import` | Adds transactions from a CSV body of up to 256 KB |
 | `GET /health/live`, `GET /health/ready` | Health. Redis is reported but optional |
 | `GET /metrics` | Prometheus text: open streams, seconds since each price |
 
-The alert routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
+The alert and portfolio routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
 
 ## Data
 
@@ -119,6 +139,7 @@ The alert routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/
 - `news`: one row per asset and headline, pruned after 60 days.
 - `alerts`: at most 50 rows, with their armed state.
 - `alert_events`: one row per fired alert, with its message and delivery state. Kept after the alert is deleted.
+- `transactions`: purchases and sales, at most 2,000.
 - Redis keys: `quote:{symbol}` (no expiry), `candles:{symbol}:{range}` (1 min for `1d`, otherwise 5 min), `sparklines` (1 min), `outlook:{symbol}` (5 min).
 - If Redis is down, prices still flow from memory and charts read Postgres.
 
@@ -131,6 +152,7 @@ The alert routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/
 | `features/dashboard/` | Market hours and price cards |
 | `features/detail/` | Asset page, chart, data table |
 | `features/alerts/` | Alert form and the alerts page |
+| `features/portfolio/` | Portfolio page, transaction form, import and export |
 | `components/`, `lib/` | Shared UI, formatting, theme, and pins |
 | `index.css` | Design tokens for the dark and light themes |
 
@@ -142,8 +164,9 @@ The alert routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/
 
 - Per client: 120 requests a minute and 10 event streams. In total: 200 streams.
 - Symbols and ranges are checked against known values. Users never influence outbound URLs.
-- Alert routes require a `Host` from `WEB_ORIGINS`, which stops DNS rebinding. Writes also require a matching `Origin`, which stops other websites from writing through the owner's browser. Neither replaces a login: anyone who can open the page can manage alerts.
+- Alert and portfolio routes require a `Host` from `WEB_ORIGINS`, which stops DNS rebinding. Writes also require a matching `Origin`, which stops other websites from writing through the owner's browser. Neither replaces a login: anyone who can open the page can see the portfolio and manage alerts. Their responses are never cached.
 - Telegram messages go only to the chat in the settings. The bot token is part of Telegram's URLs, so URLs are removed from request errors.
+- Request bodies are limited to 1 KB, except for the CSV import.
 - Outbound calls are HTTPS only, without redirects, with timeouts and a 4 MB limit.
 - In production the app's database role cannot change the schema, and Postgres and Redis are on a network with no outside access.
 - nginx sets a strict content security policy and overwrites `X-Real-IP`, which the backend trusts only when `TRUST_PROXY=true`.

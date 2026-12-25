@@ -9,7 +9,7 @@ use std::sync::Arc;
 use axum::{
     Json,
     extract::{Path, Request, State, rejection::JsonRejection},
-    http::{HeaderMap, Method, StatusCode, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -27,6 +27,8 @@ pub struct Personal {
     /// Addresses the page is opened at, such as `http://127.0.0.1:8088`.
     pub web_origins: Vec<String>,
     pub telegram: Option<Telegram>,
+    /// For looking up past exchange rates.
+    pub client: reqwest::Client,
 }
 
 impl Personal {
@@ -50,7 +52,9 @@ pub async fn guard(
     next: Next,
 ) -> Response {
     if personal.allows(request.method(), request.headers()) {
-        next.run(request).await
+        let mut response = next.run(request).await;
+        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response
     } else {
         ApiError::Forbidden("open this page at an address listed in WEB_ORIGINS").into_response()
     }
@@ -171,8 +175,11 @@ mod tests {
     use super::*;
 
     fn allows(method: Method, host: &str, origin: Option<&str>) -> bool {
-        let personal =
-            Personal { web_origins: vec!["http://127.0.0.1:8088".into()], telegram: None };
+        let personal = Personal {
+            web_origins: vec!["http://127.0.0.1:8088".into()],
+            telegram: None,
+            client: reqwest::Client::new(),
+        };
         let mut headers = HeaderMap::new();
         headers.insert(header::HOST, host.parse().unwrap());
         if let Some(origin) = origin {
