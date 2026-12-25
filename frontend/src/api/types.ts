@@ -126,7 +126,8 @@ export interface PriceAlert {
 
 export interface AlertEvent {
   id: number;
-  symbol: string;
+  /** Null for reminders that concern no single asset. */
+  symbol: string | null;
   message: string;
   delivery: "pending" | "sent" | "failed" | "skipped";
   created_at: string;

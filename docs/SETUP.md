@@ -137,7 +137,11 @@ What to expect:
    Quantities are shares (not lots), coins, or grams of gold. Prices are per share, coin, or gram, without thousands separators. Dollar assets accept `IDR` or their own currency: `USDT` for crypto, `USD` for Nvidia and gold.
 3. Use **Export CSV** now and then to keep a copy.
 
-## 6. Settings
+## 6. Event reminders
+
+Once Telegram is connected, reminders for rate decisions, dividends, and earnings arrive by themselves. No free source lists Indonesian dividends in advance, so add new ones under **Coming up** on the bank's page as soon as they are announced. Enter the ex-date, not the cum date.
+
+## 7. Settings
 
 | Variable | File | Meaning |
 |---|---|---|
@@ -149,7 +153,7 @@ What to expect:
 | `WEB_ORIGINS` | Both | Every address you open the page at, separated by commas |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Both | Set both or neither |
 
-## 7. Problems
+## 8. Problems
 
 | Problem | Cause and fix |
 |---|---|

@@ -6,7 +6,7 @@ use market_tracer::{
     config::Config,
     domain::market::Market,
     providers::{http, telegram::Telegram},
-    services::{alerts, history, hub::Hub, ingest, news, task::supervise},
+    services::{alerts, events, history, hub::Hub, ingest, news, task::supervise},
     storage::{cache::Cache, database},
 };
 use tokio::{net::TcpListener, signal, time::timeout};
@@ -86,6 +86,10 @@ async fn main() -> Result<()> {
     let (p, c, items) = (pool.clone(), client.clone(), instruments.clone());
     supervise(tasks, token, name, move || news::run(p.clone(), c.clone(), items.clone()));
 
+    let (tasks, token, name) = run("events");
+    let (p, c, items) = (pool.clone(), client.clone(), instruments.clone());
+    supervise(tasks, token, name, move || events::run(p.clone(), c.clone(), items.clone()));
+
     let personal = personal_settings(&config, &client)?;
     if let Some(personal) = &personal {
         let (tasks, token, name) = run("alerts");
@@ -94,6 +98,9 @@ async fn main() -> Result<()> {
         supervise(tasks, token, name, move || {
             alerts::watch(p.clone(), h.clone(), items.clone(), deliver)
         });
+        let (tasks, token, name) = run("event-reminders");
+        let (p, items) = (pool.clone(), instruments.clone());
+        supervise(tasks, token, name, move || events::remind(p.clone(), items.clone(), deliver));
         if let Some(telegram) = personal.telegram.clone() {
             let (tasks, token, name) = run("alert-delivery");
             let p = pool.clone();

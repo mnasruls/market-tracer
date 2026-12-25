@@ -1,5 +1,6 @@
 pub mod alert;
 pub mod candle;
+pub mod event;
 pub mod holidays;
 pub mod indicators;
 pub mod instrument;

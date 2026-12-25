@@ -48,6 +48,7 @@ const healthy = {
   "/markets": markets,
   "/sparklines": {},
   "/features": { personal: false },
+  "/events": { upcoming: [], past_dividends: [], missing: [] },
   "/news": [story],
   "/news?asset_class=gold": [],
 };

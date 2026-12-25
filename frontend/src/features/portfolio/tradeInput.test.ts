@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Instrument } from "../../api/types";
+import { localDate } from "../../lib/date";
 import { instruments } from "../../test/fixtures";
 import { amounts, formatQuantity, unitPrice } from "./amounts";
-import { currenciesOf, localDate, readTrade, type TradeInput } from "./tradeInput";
+import { currenciesOf, readTrade, type TradeInput } from "./tradeInput";
 
 const find = (symbol: string) =>
   instruments.find((item) => item.symbol === symbol) as Instrument;

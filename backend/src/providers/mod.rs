@@ -2,6 +2,7 @@
 //! wire formats, so a source can be replaced without touching the rest.
 
 pub mod binance;
+pub mod fed;
 pub mod gold;
 pub mod http;
 pub mod hyperliquid;

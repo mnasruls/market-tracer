@@ -30,6 +30,20 @@ pub struct Chart {
     #[serde(default)]
     timestamp: Vec<i64>,
     indicators: Indicators,
+    #[serde(default)]
+    events: Events,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct Events {
+    #[serde(default)]
+    dividends: BTreeMap<String, Dividend>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Dividend {
+    amount: f64,
+    date: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -91,6 +105,20 @@ pub async fn usd_idr_on(client: &Client, date: NaiveDate) -> Result<Decimal, Pro
         .ok_or(ProviderError::Data("no rate near that date"))
 }
 
+/// Ex-dates and amounts per share over five years. Yahoo lists a dividend only
+/// once its ex-date has arrived.
+pub async fn dividends(
+    client: &Client,
+    symbol: &str,
+) -> Result<Vec<(NaiveDate, Decimal)>, ProviderError> {
+    let request = client.get(format!("{BASE_URL}{symbol}")).query(&[
+        ("interval", "1d"),
+        ("range", "5y"),
+        ("events", "div"),
+    ]);
+    Ok(first_chart(fetch_json(request).await?)?.dividends())
+}
+
 fn first_chart(response: Response) -> Result<Chart, ProviderError> {
     response
         .chart
@@ -129,6 +157,17 @@ impl Chart {
         }
         let previous = price.checked_div(Decimal::ONE + pct / Decimal::ONE_HUNDRED)?;
         Some(((price - previous).round_dp(2), pct))
+    }
+
+    fn dividends(&self) -> Vec<(NaiveDate, Decimal)> {
+        let read = |paid: &Dividend| {
+            let local = unix(paid.date + self.meta.gmtoffset).ok()?;
+            Some((
+                local.date_naive(),
+                decimal(paid.amount).filter(|amount| *amount > Decimal::ZERO)?,
+            ))
+        };
+        self.events.dividends.values().filter_map(read).collect()
     }
 
     /// The last daily close on or before a date, for a currency pair.
@@ -324,5 +363,14 @@ mod tests {
         assert_eq!(on("2026-07-13"), Some(18_065.into()));
         assert_eq!(on("2026-07-15"), Some(18_157.into()));
         assert_eq!(on("2020-01-01"), None);
+    }
+
+    #[test]
+    fn reads_dividends() {
+        let json = include_str!("../../tests/fixtures/yahoo_nvda_dividends.json");
+        let chart = first_chart(serde_json::from_str(json).unwrap()).unwrap();
+        let paid = chart.dividends();
+        assert_eq!(paid.len(), 3);
+        assert_eq!(paid[2], ("2026-12-02".parse().unwrap(), Decimal::new(25, 2)));
     }
 }

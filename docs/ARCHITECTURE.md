@@ -28,6 +28,8 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | `services/news.rs` | News searches every 30 minutes |
 | `domain/alert.rs`, `services/alerts.rs` | When alerts fire, their messages, and delivery |
 | `domain/portfolio.rs`, `domain/trade_csv.rs` | Holdings and profit from recorded trades, and the CSV format |
+| `domain/event.rs`, `services/events.rs` | The event calendar and its reminders |
+| `data/events.csv` | Dates kept by hand |
 | `services/task.rs` | Restarts failed jobs; reconnect delays |
 | `storage/` | Postgres queries and the Redis cache |
 | `api/` | Routes, event stream, rate limits, errors |
@@ -44,6 +46,8 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | Crypto candles | Binance spot | Every 5 min |
 | Stock and gold candles | Yahoo Finance | Every 5 min while the market is active |
 | Past USD/IDR | Yahoo Finance | On request, to fill in the transaction form |
+| Fed meetings | federalreserve.gov calendar page | Daily |
+| Past dividends | Yahoo Finance | Daily |
 | News | Google News RSS | Two searches per asset every 30 min |
 
 A full candle sync runs at startup and every 24 hours. It also picks up stock-split adjustments.
@@ -89,6 +93,22 @@ IDX and Nasdaq holidays are listed in `domain/holidays.rs`. **IDX is covered thr
 - A perpetual price must pass the target by the same margin to fire, so a switch from spot does not look like a move.
 - Messages are sent separately, with retries after 5 seconds up to about 10 minutes, for 6 hours. A rejected token or chat is not retried. A crash between sending and recording can repeat a message.
 
+### Event calendar
+
+| Dates | Maintained by |
+|---|---|
+| Fed decisions | Read from the Fed's page every day |
+| Dividends that took place | Yahoo Finance, every day |
+| Bank Indonesia decisions, announced dividends, estimated earnings | `backend/src/data/events.csv`, applied at startup |
+| Anything else for a stock | The owner, on the asset page |
+
+- **Extend `events.csv` with the Bank Indonesia dates every December.** From November on, the page and the log warn when next year's Fed or Bank Indonesia dates are missing.
+- Each sync replaces its own future rows, so moved dates disappear. It never touches rows of another origin, except that Yahoo corrects the amount of a dividend once it has taken place.
+- Two-day meetings are listed on their second day, when the decision is published. The Fed publishes at 14:00 in Washington, which is 01:00 or 02:00 the next day in Jakarta.
+- Dividends are listed by ex-date. The last trading day before it comes from our holiday calendar.
+- Reminders are sent from 09:00 Jakarta time on the day before, or on the last trading day that includes a dividend. They use the same delivery queue as alerts and need `PERSONAL_FEATURES=true`.
+- Unconfirmed dates are labelled as estimates everywhere.
+
 ### Portfolio
 
 - Only transactions are stored. `domain/portfolio.rs` replays them for every request, so holdings can never disagree with them.
@@ -114,6 +134,7 @@ Prices are decimal strings and times are UTC.
 | `GET /api/v1/instruments/{symbol}/candles?range=` | Candles for `1d`, `1w`, `1m`, `1y`, or `5y` |
 | `GET /api/v1/instruments/{symbol}/outlook` | Technical outlook, or null without enough history |
 | `GET /api/v1/news` | 12 newest stories. Optional `symbol` or `asset_class` |
+| `GET /api/v1/events` | Dates in the next 120 days and missing years. With `symbol`, only what concerns that asset, plus its past dividends |
 | `GET /api/v1/stream` | Server-sent events: one `snapshot`, then a `quote` per update |
 | `GET /api/v1/features` | Whether personal features are on |
 | `GET /api/v1/alerts` | Alerts and the 20 newest messages |
@@ -121,6 +142,8 @@ Prices are decimal strings and times are UTC.
 | `PATCH /api/v1/alerts/{id}` | Pauses or resumes with `{"paused": true}` |
 | `DELETE /api/v1/alerts/{id}` | Deletes an alert |
 | `POST /api/v1/alerts/test` | Sends a test message to Telegram |
+| `POST /api/v1/events` | Adds a dividend or earnings date for a stock |
+| `DELETE /api/v1/events/{id}` | Deletes a date the owner added |
 | `GET /api/v1/portfolio` | Totals, holdings, exchange rate, and transactions |
 | `POST /api/v1/portfolio/transactions` | Records a purchase or sale |
 | `DELETE /api/v1/portfolio/transactions/{id}` | Deletes one |
@@ -130,7 +153,7 @@ Prices are decimal strings and times are UTC.
 | `GET /health/live`, `GET /health/ready` | Health. Redis is reported but optional |
 | `GET /metrics` | Prometheus text: open streams, seconds since each price |
 
-The alert and portfolio routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
+The alert and portfolio routes, and changes to events, exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
 
 ## Data
 
@@ -139,6 +162,7 @@ The alert and portfolio routes exist only with `PERSONAL_FEATURES=true`. nginx o
 - `news`: one row per asset and headline, pruned after 60 days.
 - `alerts`: at most 50 rows, with their armed state.
 - `alert_events`: one row per fired alert, with its message and delivery state. Kept after the alert is deleted.
+- `events`: one row per kind, asset, and date, with its source and origin.
 - `transactions`: purchases and sales, at most 2,000.
 - Redis keys: `quote:{symbol}` (no expiry), `candles:{symbol}:{range}` (1 min for `1d`, otherwise 5 min), `sparklines` (1 min), `outlook:{symbol}` (5 min).
 - If Redis is down, prices still flow from memory and charts read Postgres.
@@ -152,6 +176,7 @@ The alert and portfolio routes exist only with `PERSONAL_FEATURES=true`. nginx o
 | `features/dashboard/` | Market hours and price cards |
 | `features/detail/` | Asset page, chart, data table |
 | `features/alerts/` | Alert form and the alerts page |
+| `features/events/` | Upcoming dates and the form to add one |
 | `features/portfolio/` | Portfolio page, transaction form, import and export |
 | `components/`, `lib/` | Shared UI, formatting, theme, and pins |
 | `index.css` | Design tokens for the dark and light themes |

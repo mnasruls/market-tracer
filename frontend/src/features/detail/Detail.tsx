@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { featuresQuery } from "../../api/alerts";
+import { eventsQuery } from "../../api/events";
 import { candlesQuery, instrumentsQuery } from "../../api/client";
 import { useQuote } from "../../api/quotes";
 import { RANGES, type Instrument, type Quote, type Range } from "../../api/types";
@@ -20,8 +21,11 @@ import {
 import { withLiveCandle } from "../../lib/liveCandle";
 import type { Theme } from "../../lib/storage";
 import { useNow } from "../../lib/useNow";
+import { ComingUp } from "../events/ComingUp";
+import { formatDay, dividendAmount } from "../events/eventText";
 import { AlertForm } from "../alerts/AlertForm";
 import { CandleTable } from "./CandleTable";
+import { dividendsByCandle } from "./dividendMarks";
 import { OutlookPanel } from "./OutlookPanel";
 import { PriceChart } from "./PriceChart";
 
@@ -67,7 +71,19 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
     placeholderData: keepPreviousData,
   });
   const series = query.data;
+  const calendar = useQuery(eventsQuery(symbol));
   const candles = series ? withLiveCandle(series, quote) : [];
+  const dividends = dividendsByCandle(
+    candles,
+    series?.interval_seconds ?? 300,
+    calendar.data?.past_dividends ?? [],
+  );
+  const dividendLabels = new Map(
+    [...dividends].map(([time, dividend]) => [
+      time,
+      `Dividend ${dividendAmount(dividend, instrument)}, ex-date ${formatDay(dividend.date)}`,
+    ]),
+  );
 
   return (
     <article>
@@ -111,6 +127,7 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
           >
             <PriceChart
               candles={candles}
+              marks={dividendLabels}
               intervalSeconds={series?.interval_seconds ?? 300}
               viewKey={series ? `${symbol}:${series.range}` : ""}
               currency={currency}
@@ -119,6 +136,12 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
               label={`${name} price chart, ${RANGE_NAME[range]}`}
             />
           </div>
+        )}
+        {dividendLabels.size > 0 && (
+          <p className="mt-3 text-sm text-muted">
+            D marks an ex-dividend date. Shares usually open lower by about the dividend
+            that day, because new buyers no longer receive it.
+          </p>
         )}
         {series?.price_basis === "futures" && (
           <p className="mt-3 text-sm text-muted">
@@ -130,12 +153,18 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
       {series && candles.length > 0 && (
         <CandleTable
           candles={candles}
+          marks={dividendLabels}
           intervalSeconds={series.interval_seconds}
           currency={currency}
           decimals={decimals}
         />
       )}
       {quote && <Facts quote={quote} instrument={instrument} />}
+      <ComingUp
+        instruments={[instrument]}
+        asset={instrument}
+        canAdd={features.data?.personal ?? false}
+      />
       <OutlookPanel instrument={instrument} />
       {features.data?.personal && (
         <section aria-labelledby="alert-heading" className="mt-10">

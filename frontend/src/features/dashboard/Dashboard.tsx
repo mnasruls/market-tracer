@@ -4,6 +4,7 @@ import type { AssetClass, Instrument } from "../../api/types";
 import { LoadError } from "../../components/LoadError";
 import { usePins } from "../../lib/storage";
 import { useNow } from "../../lib/useNow";
+import { ComingUp } from "../events/ComingUp";
 import { MarketHours } from "./MarketHours";
 import { NewsSection } from "./NewsSection";
 import { QuoteCard } from "./QuoteCard";
@@ -56,6 +57,7 @@ export function Dashboard() {
       ) : (
         <div className="h-[212px] rounded-xl bg-surface" />
       )}
+      <ComingUp instruments={all} />
       {sections
         .filter(({ items }) => items.length > 0)
         .map(({ title, items }) => (

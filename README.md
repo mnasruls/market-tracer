@@ -7,6 +7,7 @@ A personal dashboard for tracking stock, crypto, and gold prices as they move.
 - Crypto prices stream live. IDX prices are about 10 minutes late, and every price says so.
 - Candlestick charts from 1 day to 5 years.
 - A technical outlook for each asset, with its own track record.
+- Upcoming central bank meetings, dividends, and earnings, with Telegram reminders.
 - News on topics that can move prices, by asset and asset class.
 - Price alerts, on the page and by Telegram.
 - A portfolio with profit and loss in Rupiah, split into price and currency gains.

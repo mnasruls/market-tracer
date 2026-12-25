@@ -10,7 +10,8 @@ pub const MAX_ALERTS: i64 = 50;
 #[derive(Debug, Serialize, FromRow)]
 pub struct Event {
     pub id: i64,
-    pub symbol: String,
+    /// Null for reminders that concern no single asset.
+    pub symbol: Option<String>,
     pub message: String,
     pub delivery: String,
     pub created_at: DateTime<Utc>,

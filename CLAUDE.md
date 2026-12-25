@@ -48,6 +48,7 @@ Docs describe only what exists. Clearly mark anything still planned.
 - Access data sources only through `backend/src/providers/`. The frontend never calls external sources.
 - Rust: no `unwrap()` or `expect()` in runtime paths; `clippy` must be warning-free.
 - TypeScript: strict mode, no `any`.
+- Dates in `backend/src/data/events.csv` need a source that was actually read. Mark estimates with `no` under `confirmed`.
 - Parser tests use fixtures of real responses (`backend/tests/fixtures`), not network calls.
 - Every behavior change comes with a unit test. API and SQL changes also need an integration test in `backend/tests/`.
 

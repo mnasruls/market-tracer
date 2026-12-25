@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { pastRateQuery, useAddTrade, type Side } from "../../api/portfolio";
 import type { Instrument } from "../../api/types";
+import { localDate } from "../../lib/date";
 import { formatPrice } from "../../lib/format";
 import { formatQuantity, unitPrice } from "./amounts";
-import { currenciesOf, localDate, readTrade, unitsOf, type Unit } from "./tradeInput";
+import { currenciesOf, readTrade, unitsOf, type Unit } from "./tradeInput";
 
 const FIELD = "min-h-10 w-full rounded-lg border border-line bg-bg px-3";
 

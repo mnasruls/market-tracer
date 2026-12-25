@@ -1,4 +1,5 @@
 pub mod error;
+pub mod events;
 pub mod handlers;
 pub mod insights;
 pub mod limits;
@@ -78,6 +79,7 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/instruments/{symbol}/candles", get(handlers::candles))
         .route("/instruments/{symbol}/outlook", get(insights::outlook))
         .route("/news", get(insights::news))
+        .route("/events", get(events::list))
         .route("/features", get(personal::features))
         .route("/stream", get(stream::quotes));
     let mut uploads = Router::new();
@@ -87,6 +89,8 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
             .route("/alerts", get(personal::list).post(personal::create))
             .route("/alerts/{id}", patch(personal::update).delete(personal::delete))
             .route("/alerts/test", post(personal::test_message))
+            .route("/events", post(events::create))
+            .route("/events/{id}", delete(events::delete))
             .route("/portfolio", get(portfolio::show))
             .route("/portfolio/transactions", post(portfolio::create))
             .route("/portfolio/transactions/{id}", delete(portfolio::delete))

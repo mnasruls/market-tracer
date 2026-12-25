@@ -1,9 +1,12 @@
 import {
   CandlestickSeries,
   createChart,
+  createSeriesMarkers,
   HistogramSeries,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +17,8 @@ import { chartTime, formatCandleTime } from "./chartTime";
 
 interface Props {
   candles: Candle[];
+  /** Notes on single candles, by candle time. */
+  marks: Map<number, string>;
   intervalSeconds: number;
   /** Changes when a different chart is shown, which resets the zoom. */
   viewKey: string;
@@ -27,6 +32,7 @@ interface Handles {
   chart: IChartApi;
   prices: ISeriesApi<"Candlestick">;
   volumes: ISeriesApi<"Histogram">;
+  markers: ISeriesMarkersPluginApi<Time>;
 }
 
 function colors() {
@@ -38,11 +44,13 @@ function colors() {
     muted: read("--muted"),
     line: read("--line"),
     raised: read("--raised"),
+    gold: read("--gold"),
   };
 }
 
 export function PriceChart(props: Props) {
-  const { candles, intervalSeconds, viewKey, currency, decimals, theme, label } = props;
+  const { candles, marks, intervalSeconds, viewKey, currency, decimals, theme, label } =
+    props;
   const container = useRef<HTMLDivElement>(null);
   const handles = useRef<Handles | null>(null);
   const fitted = useRef("");
@@ -73,7 +81,8 @@ export function PriceChart(props: Props) {
     chart.subscribeCrosshairMove(({ logical, point }) => {
       setHovered(point && logical !== undefined ? logical : null);
     });
-    handles.current = { chart, prices, volumes };
+    const markers = createSeriesMarkers(prices);
+    handles.current = { chart, prices, volumes, markers };
     return () => {
       handles.current = null;
       fitted.current = "";
@@ -83,8 +92,8 @@ export function PriceChart(props: Props) {
 
   useEffect(() => {
     if (!handles.current) return;
-    const { chart, prices, volumes } = handles.current;
-    const { up, down, muted, line, raised } = colors();
+    const { chart, prices, volumes, markers } = handles.current;
+    const { up, down, muted, line, raised, gold } = colors();
     chart.applyOptions({
       layout: { textColor: muted, fontSize: 11 },
       grid: { vertLines: { visible: false }, horzLines: { color: line } },
@@ -119,11 +128,22 @@ export function PriceChart(props: Props) {
         color: `${close >= open ? up : down}66`,
       })),
     );
+    markers.setMarkers(
+      candles
+        .filter((candle) => marks.has(candle.time))
+        .map((candle) => ({
+          time: chartTime(candle.time, intervalSeconds) as UTCTimestamp,
+          position: "belowBar",
+          shape: "circle",
+          color: gold,
+          text: "D",
+        })),
+    );
     if (fitted.current !== viewKey && rows.length > 0) {
       chart.timeScale().fitContent();
       fitted.current = viewKey;
     }
-  }, [candles, intervalSeconds, viewKey, currency, decimals, theme]);
+  }, [candles, marks, intervalSeconds, viewKey, currency, decimals, theme]);
 
   const shown = (hovered === null ? undefined : candles[hovered]) ?? candles.at(-1);
   const price = (value: string) => formatPrice(value, currency, decimals);
@@ -145,6 +165,9 @@ export function PriceChart(props: Props) {
               {formatCompact(shown.volume)}{" "}
               <span className="font-sans text-muted">volume</span>
             </span>
+            {marks.has(shown.time) && (
+              <span className="font-sans text-gold">{marks.get(shown.time)}</span>
+            )}
           </>
         )}
       </figcaption>

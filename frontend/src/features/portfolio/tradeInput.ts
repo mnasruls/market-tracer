@@ -17,12 +17,6 @@ export function currenciesOf(instrument: Instrument): string[] {
   return instrument.currency === "IDR" ? ["IDR"] : ["IDR", instrument.currency];
 }
 
-/** Today's calendar date where the viewer is. */
-export function localDate(now: Date): string {
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 export interface TradeInput {
   side: Side;
   quantity: string;

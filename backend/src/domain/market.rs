@@ -99,6 +99,10 @@ impl Market {
         Some(Session { open: to_utc(open_date, open)?, close: to_utc(close_date, close)? })
     }
 
+    pub fn trades_on(self, date: NaiveDate) -> bool {
+        !self.sessions_on(date).is_empty()
+    }
+
     /// Sessions overlapping `[from, to)`, with back-to-back sessions merged.
     pub fn sessions_between(self, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<Session> {
         let first = from.with_timezone(&self.timezone()).date_naive() - TimeDelta::days(1);
