@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   direction,
+  formatAge,
   formatAsOf,
   formatCompact,
   formatPrice,
@@ -43,6 +44,13 @@ describe("times in Jakarta", () => {
     expect(formatAsOf("2026-12-26T02:30:05Z", now)).toBe("09:30");
     expect(formatAsOf("2026-12-26T02:30:05Z", now, true)).toBe("09:30:05");
     expect(formatAsOf("2026-12-23T09:14:00Z", now)).toMatch(/^23 Dec,? 16:14$/);
+  });
+
+  it("describes how old a story is", () => {
+    expect(formatAge("2026-12-26T02:15:00Z", now)).toBe("45 min ago");
+    expect(formatAge("2026-12-25T21:00:00Z", now)).toBe("6 h ago");
+    expect(formatAge("2026-12-25T02:00:00Z", now)).toBe("1 day ago");
+    expect(formatAge("2026-12-20T02:00:00Z", now)).toBe("6 days ago");
   });
 
   it("names the weekday of an upcoming opening", () => {

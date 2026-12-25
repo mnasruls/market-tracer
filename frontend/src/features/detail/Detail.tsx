@@ -5,6 +5,7 @@ import { candlesQuery, instrumentsQuery } from "../../api/client";
 import { useQuote } from "../../api/quotes";
 import { RANGES, type Instrument, type Quote, type Range } from "../../api/types";
 import { Change } from "../../components/Change";
+import { NewsList } from "../../components/NewsList";
 import { LoadError } from "../../components/LoadError";
 import { Price } from "../../components/Price";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -19,6 +20,7 @@ import { withLiveCandle } from "../../lib/liveCandle";
 import type { Theme } from "../../lib/storage";
 import { useNow } from "../../lib/useNow";
 import { CandleTable } from "./CandleTable";
+import { OutlookPanel } from "./OutlookPanel";
 import { PriceChart } from "./PriceChart";
 
 const RANGE_NAME: Record<Range, string> = {
@@ -131,6 +133,13 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
         />
       )}
       {quote && <Facts quote={quote} instrument={instrument} />}
+      <OutlookPanel instrument={instrument} />
+      <section aria-labelledby="news-heading" className="mt-10">
+        <h2 id="news-heading" className="mb-3 text-lg font-semibold">
+          News that can move {name}
+        </h2>
+        <NewsList filter={{ symbol }} />
+      </section>
     </article>
   );
 }

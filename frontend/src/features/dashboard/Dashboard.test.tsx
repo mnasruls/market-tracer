@@ -7,6 +7,7 @@ import { App } from "../../App";
 import { QuotesProvider } from "../../api/quotes";
 import { QuoteStore } from "../../api/quoteStore";
 import { FakeStream } from "../../test/fakeStream";
+import type { Story } from "../../api/types";
 import { instruments, makeQuote, markets } from "../../test/fixtures";
 import { dayBars } from "./MarketHours";
 
@@ -34,7 +35,21 @@ function show(responses: Record<string, unknown>) {
   );
 }
 
-const healthy = { "/instruments": instruments, "/markets": markets, "/sparklines": {} };
+const story: Story = {
+  title: "Bitcoin faces the quantum threat",
+  url: "https://news.example/1",
+  publisher: "Example",
+  topics: ["quantum"],
+  symbols: ["BTC"],
+  published_at: "2026-12-25T00:00:00Z",
+};
+const healthy = {
+  "/instruments": instruments,
+  "/markets": markets,
+  "/sparklines": {},
+  "/news": [story],
+  "/news?asset_class=gold": [],
+};
 const card = (symbol: string) =>
   screen.getByRole("link", { name: symbol }).closest("li") as HTMLElement;
 
@@ -112,4 +127,17 @@ it("clips sessions to the viewer's day", () => {
     { left: 0, width: 25 },
     { left: 50, width: 25 },
   ]);
+});
+
+it("filters news by asset class", async () => {
+  show(healthy);
+  const link = await screen.findByRole("link", {
+    name: /Bitcoin faces the quantum threat/,
+  });
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(screen.getByText("Quantum computing")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Gold" }));
+  expect(
+    await screen.findByText("No price-moving news found recently"),
+  ).toBeInTheDocument();
 });

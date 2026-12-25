@@ -13,6 +13,12 @@ A dashboard with no login for tracking stock, crypto, and gold prices. It is for
 | 5. Interface polish | Done |
 | 6. Private VPS deployment | Docker setup, limits, metrics, and backups are ready and tested locally. No server yet |
 | 7. Optional | Not started |
+| 8. Outlook and news | Done |
+| 9. Price alerts by Telegram | Planned, next |
+| 10. Portfolio | Planned |
+| 11. Event calendar | Planned |
+| 12. Chart comparison and news markers | Planned |
+| 13. Daily AI summary | Planned, needs a budget decision |
 
 ## 1. Tracked assets
 
@@ -114,7 +120,95 @@ A phase is done only when its criteria are met, tests pass, and the docs are upd
 
 ### Phase 7: Optional
 - **Public release:** check every source's terms, replace sources that do not allow it, set up a public domain with HTTPS, and load test SSE.
-- **Features:** more assets, asset comparison, browser price alerts, daily summary.
+- **Personal features:** alerts and the portfolio must stay switched off on a public site, because there is no login.
+
+### Phase 8: Outlook and news
+- **Outlook:** seven common technical indicators vote on a direction, with a typical 5-day price range, support, and resistance.
+- **News:** headlines per asset and per asset class, tagged by topic, such as quantum computing for Bitcoin.
+- **Done when:** every asset shows both, the disclaimer always appears with the outlook, and the outlook shows how it did in the past.
+
+### Phase 9: Price alerts by Telegram
+
+A message arrives when a price crosses a level or moves by a set percentage, without the page being open.
+
+- **Rules:** price above, price below, or a move of X% against the asset's usual baseline. An optional note is included in the message.
+- **Backend:** `alerts` and `alert_events` tables, a job that checks each quote from the hub, a Telegram sender with retries, and endpoints to list, create, pause, and delete alerts.
+- **Frontend:** an "Alert me" form on each asset page, and a page listing active and past alerts.
+- **Correctness:**
+  - An alert fires once, then waits until the price moves back by a margin, so a price hovering at the level does not send a stream of messages.
+  - State is stored, so a restart neither repeats nor loses an alert.
+  - Stale quotes never fire. A switch between spot and perpetual prices does not count as a move.
+  - Messages show the price time and the delay. IDX alerts are about 10 minutes late.
+- **Security:** these are the first endpoints that write data.
+  - `PERSONAL_FEATURES=true` enables them. The default is off.
+  - They accept only JSON from our own origin, so another website cannot create alerts through the owner's browser.
+  - At most 50 alerts. Messages go only to the chat set in the environment.
+  - The bot token is part of Telegram's URLs, so URLs must be stripped from error logs.
+- **Needs from the owner:** a bot token from @BotFather and a chat ID, both in `.env`.
+- **Limit:** alerts work only while the backend runs. On a laptop they stop when it sleeps, so this phase is most useful together with Phase 6.
+- **Done when:** a real alert reaches Telegram once, and tests cover firing, re-arming, restarts, stale prices, and failed deliveries.
+
+### Phase 10: Portfolio
+
+Holdings with profit and loss, live in Rupiah.
+
+- **Records:** buy and sell transactions with quantity, price, fee, and date. Holdings are calculated from them, never typed in.
+- **Units:** IDX shares can be entered in lots of 100. Gold can be entered in grams.
+- **Shows:** value, average cost, unrealized and realized profit, today's change, and the share of each asset.
+- **Correctness:**
+  - `Decimal` throughout, with average cost as the method. Selling more than is held is rejected.
+  - USD and USDT values convert at the current USD/IDR rate. USDT is treated as one dollar, and the page says so.
+  - The exchange rate at purchase is stored, so currency gains are not mistaken for price gains.
+  - Delayed and closed prices keep their labels. Tax and dividends are not included at first.
+- **Security:** same protections as Phase 9. Amounts can be hidden with one click. Backups contain this data, so they must be stored privately.
+- **Done when:** results match a hand-calculated example for each currency, including partial sales and fees, and a CSV export restores the same holdings.
+
+### Phase 11: Event calendar
+
+Upcoming dates that often move prices, with a Telegram reminder the day before.
+
+| Event | Source | Checked 26 December 2026 |
+|---|---|---|
+| Fed meetings | federalreserve.gov | Works, 2027 dates listed |
+| Bank Indonesia meetings | Entered by hand once a year | 2027 dates published in the press; bi.go.id did not respond to our request |
+| Past dividends | Yahoo Finance chart data | Works for BBRI, BBCA, and NVDA |
+| Upcoming dividends | Entered by hand | Yahoo lists them only after the fact, and the IDX site blocks automated access |
+| NVDA earnings | Finnhub, once a key exists | Not tested. Yahoo's calendar needs a login |
+
+- **Backend:** an `events` table with the source of each date, a yearly import file, and a daily Fed check.
+- **Frontend:** a "Coming up" strip on the dashboard, events on each asset page, and dividend dates marked on charts. A price drop on an ex-dividend date is expected, and the chart should explain it.
+- **Done when:** every event shows its source, and a missing year produces a visible warning instead of an empty calendar.
+
+### Phase 12: Chart comparison and news markers
+
+- **Comparison:** up to four assets on one chart as percentage change from the start of the range, on a single axis.
+  - Each asset stays in its own currency at first, and the page says so. An "in Rupiah" option needs USD/IDR history, which must be stored first.
+  - Markets trade on different days, so lines use the last known close instead of dropping days.
+- **News markers:** dots on the chart where price-moving stories were published. Selecting one opens the headline.
+  - The wording is "published around this time", never "caused by".
+  - Stories are kept for 60 days and collection began in December 2026, so older ranges have no markers.
+- **Done when:** the comparison palette passes the color-blind check, and both features work with a keyboard and on a phone.
+
+### Phase 13: Daily AI summary
+
+A short morning brief on what moved, why it may have, and what is coming up.
+
+- **Input:** our own prices, outlook, events, and stored headlines.
+- **Correctness:** numbers are inserted by our code, not written by the model. Every claim links to its headline. If the service fails, the page works as before.
+- **Security:** headlines are untrusted text and may contain instructions aimed at the model. The model gets no tools, and its output is shown as plain text only.
+- **Cost:** one call a day, with a hard monthly limit. Estimate the price from current rates before building.
+- **Needs from the owner:** a choice of AI provider, an API key, and a monthly limit.
+- **Done when:** a week of summaries has been read against its sources without invented facts.
+
+### Order and dependencies
+
+1. **Phase 9 first.** It adds the write protections and the Telegram sender that later phases reuse.
+2. **Phase 10** needs the write protections.
+3. **Phase 11** needs the Telegram sender for reminders.
+4. **Phase 12** depends only on what exists, so it can move earlier.
+5. **Phase 13 last.** It is better with events, and it is the only phase that costs money.
+
+Phase 6 (VPS) is best done before or right after Phase 9.
 
 ## 7. Decisions
 
@@ -132,4 +226,9 @@ A phase is done only when its criteria are met, tests pass, and the docs are upd
 | Rate limits | In memory, because there is one backend process |
 | Animation | CSS only; no animation library |
 | `chrono` | Marked unmaintained in September 2026 (RUSTSEC-2026-0543), with no known vulnerability. Kept because SQLx and `chrono-tz` build on it. Revisit on upgrades |
+| Outlook honesty | On 26 December 2026 the signals did about as well as chance for most assets: BTC rose after 51.7% of "down" days against 50.7% of all days. The page says so. The price range held 67% to 76% of the time |
+| Outlook and news stay separate | Headlines are not scored as good or bad, because keyword rules cannot judge that reliably |
+| News source | Google News RSS. Its terms allow personal, non-commercial use only, so it must be replaced before a public release |
+| Personal data without a login | Alerts and the portfolio are protected by private network access and are off by default. Adding a login is needed before anyone else uses them |
+| Alert channel | Telegram: free, reaches the phone, and was reachable from the local network on 26 December 2026 |
 | Language | Rules, plan, docs, and code comments are in English |

@@ -1,5 +1,6 @@
 pub mod error;
 pub mod handlers;
+pub mod insights;
 pub mod limits;
 pub mod stream;
 
@@ -61,6 +62,8 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/markets", get(handlers::markets))
         .route("/sparklines", get(handlers::sparklines))
         .route("/instruments/{symbol}/candles", get(handlers::candles))
+        .route("/instruments/{symbol}/outlook", get(insights::outlook))
+        .route("/news", get(insights::news))
         .route("/stream", get(stream::quotes))
         .fallback(handlers::not_found)
         .layer(middleware::from_fn_with_state(limiter, limits::enforce))

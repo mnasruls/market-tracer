@@ -6,7 +6,7 @@ use market_tracer::{
     config::Config,
     domain::market::Market,
     providers::http,
-    services::{history, hub::Hub, ingest, task::supervise},
+    services::{history, hub::Hub, ingest, news, task::supervise},
     storage::{cache::Cache, database},
 };
 use tokio::{net::TcpListener, signal, time::timeout};
@@ -81,6 +81,10 @@ async fn main() -> Result<()> {
     let (tasks, token, name) = run("history");
     let (p, c, items) = (pool.clone(), client.clone(), instruments.clone());
     supervise(tasks, token, name, move || history::run(p.clone(), c.clone(), items.clone()));
+
+    let (tasks, token, name) = run("news");
+    let (p, c, items) = (pool.clone(), client.clone(), instruments.clone());
+    supervise(tasks, token, name, move || news::run(p.clone(), c.clone(), items.clone()));
     tracker.close();
 
     let state = AppState::new(hub, pool.clone(), cache, instruments, shutdown.clone());

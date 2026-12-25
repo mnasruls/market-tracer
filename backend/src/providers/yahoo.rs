@@ -220,6 +220,9 @@ mod tests {
             history_source: "yahoo".into(),
             history_symbol: "BBRI.JK".into(),
             history_basis: "spot".into(),
+            news_language: "id".into(),
+            news_query: String::new(),
+            news_keywords: Vec::new(),
         }
     }
 

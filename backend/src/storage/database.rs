@@ -25,7 +25,8 @@ pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
 pub async fn active_instruments(pool: &PgPool) -> Result<Vec<Instrument>, sqlx::Error> {
     sqlx::query_as(
         "SELECT symbol, name, asset_class, market, currency, unit, price_decimals,
-                quote_source, quote_symbol, history_source, history_symbol, history_basis
+                quote_source, quote_symbol, history_source, history_symbol, history_basis,
+                news_language, news_query, news_keywords
          FROM instruments WHERE active ORDER BY sort_order, symbol",
     )
     .fetch_all(pool)
@@ -104,6 +105,17 @@ pub async fn candles(
     .bind(range.source_interval().as_str())
     .bind(range.bin().as_secs_f64())
     .bind(range.window(market).as_secs_f64())
+    .fetch_all(pool)
+    .await
+}
+
+/// Every stored daily candle, oldest first.
+pub async fn daily_candles(pool: &PgPool, symbol: &str) -> Result<Vec<Candle>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT open_time, open, high, low, close, volume FROM candles
+         WHERE symbol = $1 AND interval = '1d' ORDER BY open_time",
+    )
+    .bind(symbol)
     .fetch_all(pool)
     .await
 }

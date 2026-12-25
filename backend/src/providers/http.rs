@@ -18,8 +18,17 @@ pub fn client() -> Result<Client, ProviderError> {
         .build()?)
 }
 
-/// Sends a request and parses JSON, refusing oversized bodies.
 pub async fn fetch_json<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, ProviderError> {
+    Ok(serde_json::from_slice(&fetch(request).await?)?)
+}
+
+pub async fn fetch_text(request: RequestBuilder) -> Result<String, ProviderError> {
+    String::from_utf8(fetch(request).await?)
+        .map_err(|_| ProviderError::Data("response is not UTF-8"))
+}
+
+/// Sends a request, refusing error statuses and oversized bodies.
+async fn fetch(request: RequestBuilder) -> Result<Vec<u8>, ProviderError> {
     let mut response = request.send().await?;
     if !response.status().is_success() {
         return Err(ProviderError::Status(response.status().as_u16()));
@@ -31,5 +40,5 @@ pub async fn fetch_json<T: DeserializeOwned>(request: RequestBuilder) -> Result<
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(serde_json::from_slice(&body)?)
+    Ok(body)
 }

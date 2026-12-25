@@ -29,10 +29,11 @@ use market_tracer::{
     domain::{
         candle::{Candle, Interval, Range},
         market::Market,
+        news::Article,
         quote::{ChangeBasis, PriceBasis, Quote, Source},
     },
     services::hub::Hub,
-    storage::{cache::Cache, database},
+    storage::{cache::Cache, database, news},
 };
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
@@ -295,4 +296,53 @@ async fn quotes_survive_a_round_trip_through_redis() {
     let original = quote("HYPE", 69);
     cache.save_quote(&original).await;
     assert_eq!(cache.load_quote("HYPE").await, Some(original));
+}
+
+#[tokio::test]
+async fn outlook_needs_history_then_reports_a_lean() {
+    let app = app_with(NO_REDIS).await;
+    let path = "/api/v1/instruments/BTC/outlook";
+    let (status, body) = get(&app, path).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body["outlook"].is_null());
+
+    let start = Utc::now() - TimeDelta::days(300);
+    let candles: Vec<Candle> = (0..300)
+        .map(|day| candle(start + TimeDelta::days(day), 1000 + day * 2, 1000 + day * 2 + day % 3))
+        .collect();
+    database::upsert_candles(&app.pool, "BTC", Interval::Day, "binance", &candles).await.unwrap();
+    let (_, body) = get(&app, path).await;
+    assert_eq!(body["outlook"]["lean"], "up", "{body}");
+    assert!(body["outlook"]["range_low"].is_string());
+    assert_eq!(get(&app, "/api/v1/instruments/NOPE/outlook").await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn news_merges_one_story_across_assets_and_filters() {
+    let app = app_with(NO_REDIS).await;
+    let article = |title: &str, minutes: i64| Article {
+        title: title.into(),
+        url: "https://news.example/story".into(),
+        publisher: "Example".into(),
+        published_at: Utc::now() - TimeDelta::minutes(minutes),
+    };
+    let shared = article("Saham BBRI dan BMRI bagi dividen", 5);
+    assert!(news::save(&app.pool, "BBRI", &shared, &["earnings"]).await.unwrap());
+    assert!(news::save(&app.pool, "BMRI", &shared, &["earnings"]).await.unwrap());
+    assert!(!news::save(&app.pool, "BBRI", &shared, &["earnings"]).await.unwrap(), "duplicate");
+    let quantum = article("Bitcoin and the quantum threat", 1);
+    news::save(&app.pool, "BTC", &quantum, &["security"]).await.unwrap();
+
+    let (_, all) = get(&app, "/api/v1/news").await;
+    assert_eq!(all.as_array().unwrap().len(), 2);
+    assert_eq!(all[0]["topics"][0], "security", "newest first");
+    assert_eq!(all[1]["symbols"], serde_json::json!(["BBRI", "BMRI"]));
+    let (_, one) = get(&app, "/api/v1/news?symbol=BTC").await;
+    assert_eq!(one.as_array().unwrap().len(), 1);
+    let (_, class) = get(&app, "/api/v1/news?asset_class=id_bank").await;
+    assert_eq!(class.as_array().unwrap().len(), 1);
+    assert_eq!(get(&app, "/api/v1/news?symbol=x'--").await.0, StatusCode::NOT_FOUND);
+
+    let cutoff = Utc::now() - TimeDelta::minutes(3);
+    assert_eq!(news::prune(&app.pool, cutoff).await.unwrap(), 2);
 }

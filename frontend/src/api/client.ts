@@ -1,5 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { CandleSeries, Instrument, Market, Range } from "./types";
+import type {
+  AssetClass,
+  CandleSeries,
+  Instrument,
+  Market,
+  OutlookResponse,
+  Range,
+  Story,
+} from "./types";
 
 export const API_BASE = "/api/v1";
 
@@ -40,5 +48,26 @@ export function candlesQuery(symbol: string, range: Range) {
         signal,
       ),
     refetchInterval: range === "1d" ? MINUTE : 5 * MINUTE,
+  });
+}
+
+export function outlookQuery(symbol: string) {
+  return queryOptions({
+    queryKey: ["outlook", symbol],
+    queryFn: ({ signal }) =>
+      get<OutlookResponse>(`/instruments/${encodeURIComponent(symbol)}/outlook`, signal),
+    refetchInterval: 15 * MINUTE,
+  });
+}
+
+/** Which stories to show: one asset, one asset class, or everything. */
+export type NewsFilter = { symbol: string } | { asset_class: AssetClass } | null;
+
+export function newsQuery(filter: NewsFilter) {
+  const search = filter ? `?${new URLSearchParams(filter)}` : "";
+  return queryOptions({
+    queryKey: ["news", search],
+    queryFn: ({ signal }) => get<Story[]>(`/news${search}`, signal),
+    refetchInterval: 15 * MINUTE,
   });
 }

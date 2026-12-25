@@ -23,4 +23,10 @@ pub struct Instrument {
     #[serde(skip)]
     pub history_symbol: String,
     pub history_basis: String,
+    #[serde(skip)]
+    pub news_language: String,
+    #[serde(skip)]
+    pub news_query: String,
+    #[serde(skip)]
+    pub news_keywords: Vec<String>,
 }

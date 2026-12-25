@@ -1,4 +1,4 @@
-import type { ChangeBasis, Source, Status } from "../api/types";
+import type { ChangeBasis, Source, Status, Topic } from "../api/types";
 
 const LOCALE = "en-US";
 const SYMBOLS: Record<string, string> = { IDR: "Rp", USD: "$" };
@@ -69,6 +69,27 @@ export function formatUpcoming(iso: string, now: Date): string {
   const sameDay = date.toDateString() === now.toDateString();
   return (sameDay ? time : dayAndTime).format(date);
 }
+
+/** How long ago something was published, in whole units. */
+export function formatAge(iso: string, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000));
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+export const TOPIC_LABEL: Record<Topic, string> = {
+  quantum: "Quantum computing",
+  security: "Security",
+  regulation: "Regulation",
+  rates: "Rates and inflation",
+  earnings: "Earnings",
+  flows: "Money flows",
+  geopolitics: "Geopolitics",
+  technology: "Technology",
+};
 
 export const STATUS_LABEL: Record<Status, string> = {
   live: "Live",

@@ -143,7 +143,7 @@ fn thin(closes: Vec<Decimal>) -> Vec<Decimal> {
     kept
 }
 
-fn json_response(body: String) -> Response {
+pub(super) fn json_response(body: String) -> Response {
     ([(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 

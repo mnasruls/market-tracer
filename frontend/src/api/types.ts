@@ -63,3 +63,48 @@ export interface CandleSeries {
   price_basis: "spot" | "futures";
   candles: Candle[];
 }
+
+export type Lean = "up" | "down" | "mixed";
+
+export interface Outlook {
+  lean: Lean;
+  horizon_days: number;
+  as_of: string;
+  close: string;
+  signals: { name: string; vote: Lean; reason: string }[];
+  range_low: string;
+  range_high: string;
+  support: string;
+  resistance: string;
+  track_record: {
+    cases: number;
+    rose_pct: number;
+    usual_rose_pct: number;
+    range_held_pct: number;
+  } | null;
+}
+
+export interface OutlookResponse {
+  symbol: string;
+  price_basis: "spot" | "futures";
+  outlook: Outlook | null;
+}
+
+export type Topic =
+  | "quantum"
+  | "security"
+  | "regulation"
+  | "rates"
+  | "earnings"
+  | "flows"
+  | "geopolitics"
+  | "technology";
+
+export interface Story {
+  title: string;
+  url: string;
+  publisher: string;
+  topics: Topic[];
+  symbols: string[];
+  published_at: string;
+}

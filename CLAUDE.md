@@ -42,7 +42,7 @@ Docs describe only what exists. Clearly mark anything still planned.
 
 ## Code rules
 
-- Prices use `Decimal` or `NUMERIC`, never floats. In JSON they are strings.
+- Prices use `Decimal` or `NUMERIC`, never floats. In JSON they are strings. Only the indicator math in `domain/indicators.rs` and `domain/outlook.rs` uses `f64`.
 - Store times in UTC. Convert to local time only in the UI.
 - Every quote carries its source, data time, and freshness status.
 - Access data sources only through `backend/src/providers/`. The frontend never calls external sources.
@@ -56,8 +56,9 @@ Docs describe only what exists. Clearly mark anything still planned.
 - Never commit secrets. Never send API keys to the frontend or logs.
 - Validate all input against allowlists and use parameterized queries.
 - Every outbound call has a timeout and a response size limit.
-- Every new API endpoint needs a rate limit.
+- Every new API endpoint needs a rate limit. Endpoints that write data also follow the rules of Phase 9 in `docs/PLAN.md`.
 - Never present delayed data as Live.
+- Never show a market lean without the note "This is analysis only, not financial advice." and its track record. Do not word it as advice to buy or sell.
 - Do not expose the app to the open internet before the public release work in `docs/PLAN.md`.
 
 ## Workflow

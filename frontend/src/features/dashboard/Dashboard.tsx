@@ -5,6 +5,7 @@ import { LoadError } from "../../components/LoadError";
 import { usePins } from "../../lib/storage";
 import { useNow } from "../../lib/useNow";
 import { MarketHours } from "./MarketHours";
+import { NewsSection } from "./NewsSection";
 import { QuoteCard } from "./QuoteCard";
 
 const GROUPS: { title: string; classes: AssetClass[] }[] = [
@@ -67,6 +68,7 @@ export function Dashboard() {
             </ul>
           </section>
         ))}
+      <NewsSection />
     </>
   );
 }
