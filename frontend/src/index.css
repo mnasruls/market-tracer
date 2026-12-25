@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+@import "@fontsource-variable/martian-mono/standard.css";
+
+:root {
+  color-scheme: dark;
+  --bg: #0d1220;
+  --surface: #141a2b;
+  --raised: #1c2439;
+  --line: #2a3350;
+  --ink: #eef0f7;
+  --muted: #9ba4be;
+  --gold: #e2b04a;
+  /* Up and down pass the color-blind separation check on both surfaces. */
+  --up: #2bb39a;
+  --down: #f0705a;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2efe8;
+  --surface: #fffdf8;
+  --raised: #f5f1e7;
+  --line: #ddd6c6;
+  --ink: #1a2036;
+  --muted: #5d6478;
+  --gold: #8a5f0e;
+  --up: #0f8a74;
+  --down: #d1452f;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-gold: var(--gold);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    min-width: 320px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@utility figures {
+  font-family: var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+@keyframes tick-up {
+  from {
+    background-color: color-mix(in srgb, var(--up) 32%, transparent);
+  }
+}
+
+@keyframes tick-down {
+  from {
+    background-color: color-mix(in srgb, var(--down) 32%, transparent);
+  }
+}
+
+.tick-up {
+  animation: tick-up 900ms ease-out;
+}
+
+.tick-down {
+  animation: tick-down 900ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,76 @@
+# The full app for a server. Only the web port is published, on WEB_ADDR.
+# For local development use docker-compose.dev.yml instead.
+name: market-tracer
+
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    <<: *hardened
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: market_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?set it in .env}
+      POSTGRES_DB: market_tracer
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U market_owner -d market_tracer"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    <<: *hardened
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+
+  backend:
+    <<: *hardened
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://market_app:${APP_DB_PASSWORD}@postgres/market_tracer
+      MIGRATION_DATABASE_URL: postgres://market_owner:${OWNER_DB_PASSWORD}@postgres/market_tracer
+      REDIS_URL: redis://redis:6379/0
+      BIND_ADDR: 0.0.0.0:8090
+      TRUST_PROXY: "true"
+      LOG_JSON: "true"
+    read_only: true
+    cap_drop: [ALL]
+    networks: [data, web]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  frontend:
+    <<: *hardened
+    build: ./frontend
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    ports: ["${WEB_ADDR:-127.0.0.1:8088}:8080"]
+    networks: [web]
+    depends_on: [backend]
+    healthcheck:
+      # Covers the backend too, whose image has no shell.
+      test: ["CMD", "wget", "-qO-", "http://backend:8090/health/ready"]
+      interval: 5s
+      retries: 20
+
+networks:
+  data:
+    internal: true
+  web:
+
+volumes:
+  postgres-data:

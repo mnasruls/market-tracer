@@ -1,0 +1,131 @@
+{
+ "chart": {
+  "result": [
+   {
+    "meta": {
+     "currency": "IDR",
+     "symbol": "BBRI.JK",
+     "exchangeName": "JKT",
+     "isCMEFuture": false,
+     "fullExchangeName": "Jakarta",
+     "instrumentType": "EQUITY",
+     "firstTradeDate": 1068429600,
+     "regularMarketTime": 1798017297,
+     "hasPrePostMarketData": false,
+     "gmtoffset": 25200,
+     "timezone": "WIB",
+     "exchangeTimezoneName": "Asia/Jakarta",
+     "regularMarketPrice": 2990.0,
+     "regularMarketChangePercent": 0.673,
+     "fulldayPrice": 2990.0,
+     "fulldayChange": 20.0,
+     "fulldayChangePercent": 0.673,
+     "fiftyTwoWeekHigh": 3980.0,
+     "fiftyTwoWeekLow": 2460.0,
+     "regularMarketDayHigh": 3020.0,
+     "regularMarketDayLow": 2980.0,
+     "regularMarketVolume": 143867200,
+     "longName": "PT Bank Rakyat Indonesia (Persero) Tbk",
+     "shortName": "Bank Rakyat Indonesia (Persero)",
+     "chartPreviousClose": 2970.0,
+     "previousClose": 2970.0,
+     "scale": 3,
+     "priceHint": 2,
+     "dataGranularity": "5m",
+     "range": "1d"
+    },
+    "timestamp": [
+     1798013700,
+     1798014000,
+     1798014300,
+     1798014600,
+     1798014900,
+     1798015200,
+     1798015500,
+     1798015800,
+     1798016100,
+     1798016400,
+     1798016700,
+     1798017000
+    ],
+    "indicators": {
+     "quote": [
+      {
+       "volume": [
+        1010800,
+        2771200,
+        1714800,
+        4612200,
+        920600,
+        2185200,
+        853700,
+        null,
+        null,
+        7806000,
+        105300,
+        54900
+       ],
+       "high": [
+        3000.0,
+        3000.0,
+        3000.0,
+        3000.0,
+        3000.0,
+        3010.0,
+        3000.0,
+        null,
+        null,
+        2990.0,
+        2990.0,
+        2990.0
+       ],
+       "low": [
+        2990.0,
+        2990.0,
+        2990.0,
+        2990.0,
+        2990.0,
+        2990.0,
+        2990.0,
+        null,
+        null,
+        2990.0,
+        2990.0,
+        2990.0
+       ],
+       "open": [
+        3000.0,
+        2990.0,
+        3000.0,
+        2990.0,
+        3000.0,
+        3000.0,
+        3000.0,
+        null,
+        null,
+        2990.0,
+        2990.0,
+        2990.0
+       ],
+       "close": [
+        2990.0,
+        3000.0,
+        3000.0,
+        3000.0,
+        3000.0,
+        3000.0,
+        2990.0,
+        null,
+        null,
+        2990.0,
+        2990.0,
+        2990.0
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

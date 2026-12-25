@@ -1,0 +1,113 @@
+[
+ {
+  "universe": [
+   {
+    "szDecimals": 5,
+    "name": "BTC",
+    "maxLeverage": 40,
+    "marginTableId": 56
+   },
+   {
+    "szDecimals": 4,
+    "name": "ETH",
+    "maxLeverage": 25,
+    "marginTableId": 55
+   },
+   {
+    "szDecimals": 2,
+    "name": "SOL",
+    "maxLeverage": 20,
+    "marginTableId": 54
+   },
+   {
+    "szDecimals": 0,
+    "name": "kPEPE",
+    "maxLeverage": 10,
+    "marginTableId": 52
+   },
+   {
+    "szDecimals": 2,
+    "name": "HYPE",
+    "maxLeverage": 10,
+    "marginTableId": 52
+   }
+  ]
+ },
+ [
+  {
+   "funding": "0.0000125",
+   "openInterest": "49419.7429",
+   "prevDayPx": "49784.0",
+   "dayNtlVlm": "3064083539.5481276512",
+   "premium": "-0.0002747552",
+   "oraclePx": "49498.6",
+   "markPx": "49484.0",
+   "midPx": "49484.5",
+   "impactPxs": [
+    "49484.0",
+    "49485.0"
+   ],
+   "dayBaseVlm": "61919.71648"
+  },
+  {
+   "funding": "0.0000010453",
+   "openInterest": "651987.5169999999",
+   "prevDayPx": "1581.9",
+   "dayNtlVlm": "712082545.6168603897",
+   "premium": "-0.0003171985",
+   "oraclePx": "1576.3",
+   "markPx": "1575.51",
+   "midPx": "1575.75",
+   "impactPxs": [
+    "1575.68",
+    "1575.8"
+   ],
+   "dayBaseVlm": "451866.0774000004"
+  },
+  {
+   "funding": "-0.0000241421",
+   "openInterest": "4869354.5799999982",
+   "prevDayPx": "61.486",
+   "dayNtlVlm": "177665589.0031301677",
+   "premium": "-0.0006884117",
+   "oraclePx": "61.01",
+   "markPx": "60.97",
+   "midPx": "60.9675",
+   "impactPxs": [
+    "60.967",
+    "60.968"
+   ],
+   "dayBaseVlm": "2905717.2699999986"
+  },
+  {
+   "funding": "-0.0000156776",
+   "openInterest": "3946014594.0",
+   "prevDayPx": "0.003948",
+   "dayNtlVlm": "5689522.144069002",
+   "premium": "-0.0007647209",
+   "oraclePx": "0.003923",
+   "markPx": "0.00392",
+   "midPx": "0.003919",
+   "impactPxs": [
+    "0.003918",
+    "0.00392"
+   ],
+   "dayBaseVlm": "1440949528.0"
+  },
+  {
+   "funding": "0.0000125",
+   "openInterest": "18980479.6400000006",
+   "prevDayPx": "69.582",
+   "dayNtlVlm": "224510063.4203701019",
+   "premium": "0.0",
+   "oraclePx": "69.0215",
+   "markPx": "69.02",
+   "midPx": "69.0195",
+   "impactPxs": [
+    "69.0185",
+    "69.0257"
+   ],
+   "dayBaseVlm": "3224074.9700000007"
+  }
+ ]
+]

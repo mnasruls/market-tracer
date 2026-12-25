@@ -1,0 +1,87 @@
+{
+ "chart": {
+  "result": [
+   {
+    "meta": {
+     "currency": "IDR",
+     "symbol": "BBRI.JK",
+     "exchangeName": "JKT",
+     "isCMEFuture": false,
+     "fullExchangeName": "Jakarta",
+     "instrumentType": "EQUITY",
+     "firstTradeDate": 1068429600,
+     "regularMarketTime": 1798017297,
+     "hasPrePostMarketData": false,
+     "gmtoffset": 25200,
+     "timezone": "WIB",
+     "exchangeTimezoneName": "Asia/Jakarta",
+     "regularMarketPrice": 2990.0,
+     "regularMarketChangePercent": 0.673,
+     "fulldayPrice": 2990.0,
+     "fulldayChange": 20.0,
+     "fulldayChangePercent": 0.673,
+     "fiftyTwoWeekHigh": 3980.0,
+     "fiftyTwoWeekLow": 2460.0,
+     "regularMarketDayHigh": 3020.0,
+     "regularMarketDayLow": 2980.0,
+     "regularMarketVolume": 143867200,
+     "longName": "PT Bank Rakyat Indonesia (Persero) Tbk",
+     "shortName": "Bank Rakyat Indonesia (Persero)",
+     "chartPreviousClose": 2860.0,
+     "priceHint": 2,
+     "dataGranularity": "1d",
+     "range": "5d"
+    },
+    "timestamp": [
+     1797472800,
+     1797559200,
+     1797818400,
+     1797904800,
+     1797991200
+    ],
+    "indicators": {
+     "quote": [
+      {
+       "high": [
+        2890.0,
+        3040.0,
+        3030.0,
+        3000.0,
+        3020.0
+       ],
+       "low": [
+        2810.0,
+        2870.0,
+        2980.0,
+        2950.0,
+        2980.0
+       ],
+       "open": [
+        2890.0,
+        2880.0,
+        3030.0,
+        2990.0,
+        2990.0
+       ],
+       "volume": [
+        168138100,
+        329832400,
+        251984900,
+        149559500,
+        143867200
+       ],
+       "close": [
+        2860.0,
+        3040.0,
+        3000.0,
+        2970.0,
+        2990.0
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

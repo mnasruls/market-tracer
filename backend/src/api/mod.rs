@@ -1,0 +1,91 @@
+pub mod error;
+pub mod handlers;
+pub mod limits;
+pub mod stream;
+
+use std::{sync::Arc, time::Duration};
+
+use anyhow::{Context, Result};
+use axum::{
+    Router,
+    http::{HeaderValue, Method, StatusCode, header},
+    middleware,
+    routing::get,
+};
+use sqlx::PgPool;
+use tokio_util::sync::CancellationToken;
+use tower_http::{
+    cors::CorsLayer, limit::RequestBodyLimitLayer, set_header::SetResponseHeaderLayer,
+    timeout::TimeoutLayer, trace::TraceLayer,
+};
+
+use crate::{domain::instrument::Instrument, services::hub::Hub, storage::cache::Cache};
+use limits::{RateLimiter, StreamSlots};
+
+const REQUESTS_PER_MINUTE: u32 = 120;
+const STREAMS_PER_CLIENT: usize = 10;
+const STREAMS_TOTAL: usize = 200;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub hub: Arc<Hub>,
+    pub pool: PgPool,
+    pub cache: Cache,
+    pub instruments: Arc<[Instrument]>,
+    pub slots: Arc<StreamSlots>,
+    pub shutdown: CancellationToken,
+}
+
+impl AppState {
+    pub fn new(
+        hub: Arc<Hub>,
+        pool: PgPool,
+        cache: Cache,
+        instruments: Vec<Instrument>,
+        shutdown: CancellationToken,
+    ) -> Self {
+        let slots = Arc::new(StreamSlots::new(STREAMS_PER_CLIENT, STREAMS_TOTAL));
+        Self { hub, pool, cache, instruments: instruments.into(), slots, shutdown }
+    }
+
+    pub fn instrument(&self, symbol: &str) -> Option<&Instrument> {
+        self.instruments.iter().find(|item| item.symbol == symbol)
+    }
+}
+
+pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> Result<Router> {
+    let limiter = Arc::new(RateLimiter::new(REQUESTS_PER_MINUTE));
+    let api = Router::new()
+        .route("/instruments", get(handlers::instruments))
+        .route("/quotes", get(handlers::quotes))
+        .route("/markets", get(handlers::markets))
+        .route("/sparklines", get(handlers::sparklines))
+        .route("/instruments/{symbol}/candles", get(handlers::candles))
+        .route("/stream", get(stream::quotes))
+        .fallback(handlers::not_found)
+        .layer(middleware::from_fn_with_state(limiter, limits::enforce))
+        .layer(middleware::from_fn_with_state(trust_proxy, limits::identify));
+
+    let mut app = Router::new()
+        .nest("/api/v1", api)
+        // Not proxied by nginx, so these stay internal.
+        .route("/health/live", get(|| async { "ok" }))
+        .route("/health/ready", get(handlers::ready))
+        .route("/metrics", get(handlers::metrics))
+        .with_state(state)
+        .layer(RequestBodyLimitLayer::new(1024))
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::SERVICE_UNAVAILABLE,
+            Duration::from_secs(10),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(TraceLayer::new_for_http());
+    if let Some(origin) = cors_origin {
+        let origin: HeaderValue = origin.parse().context("CORS_ORIGIN is invalid")?;
+        app = app.layer(CorsLayer::new().allow_origin(origin).allow_methods([Method::GET]));
+    }
+    Ok(app)
+}
