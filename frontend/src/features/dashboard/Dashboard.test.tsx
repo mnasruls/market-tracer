@@ -47,6 +47,7 @@ const healthy = {
   "/instruments": instruments,
   "/markets": markets,
   "/sparklines": {},
+  "/features": { personal: false },
   "/news": [story],
   "/news?asset_class=gold": [],
 };

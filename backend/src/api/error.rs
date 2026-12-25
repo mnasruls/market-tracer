@@ -11,6 +11,9 @@ pub enum ApiError {
     NotFound(&'static str),
     BadRequest(&'static str),
     TooManyRequests,
+    Forbidden(&'static str),
+    Conflict(&'static str),
+    BadGateway(&'static str),
     Internal(anyhow::Error),
 }
 
@@ -25,6 +28,9 @@ impl IntoResponse for ApiError {
         let (status, message) = match self {
             Self::NotFound(message) => (StatusCode::NOT_FOUND, message),
             Self::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
+            Self::Forbidden(message) => (StatusCode::FORBIDDEN, message),
+            Self::Conflict(message) => (StatusCode::CONFLICT, message),
+            Self::BadGateway(message) => (StatusCode::BAD_GATEWAY, message),
             Self::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, "too many requests"),
             Self::Internal(error) => {
                 // Details go to the log only.

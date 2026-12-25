@@ -26,6 +26,7 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | `services/ingest.rs` | Streaming and polling jobs |
 | `services/history.rs` | Candle backfill, updates, and pruning |
 | `services/news.rs` | News searches every 30 minutes |
+| `domain/alert.rs`, `services/alerts.rs` | When alerts fire, their messages, and delivery |
 | `services/task.rs` | Restarts failed jobs; reconnect delays |
 | `storage/` | Postgres queries and the Redis cache |
 | `api/` | Routes, event stream, rate limits, errors |
@@ -77,9 +78,18 @@ IDX and Nasdaq holidays are listed in `domain/holidays.rs`. **IDX is covered thr
 - Topics describe the subject, never whether it is good or bad for the price.
 - To tune it: search terms and asset names are columns on `instruments`; topic words are in `domain/news.rs`.
 
+### Alerts
+
+- Every hub update is checked against the alerts stored for that symbol. Stale prices are ignored.
+- Firing sets `disarmed_at` and writes the message to `alert_events` in one SQL statement, so a restart neither loses nor repeats an alert.
+- An alert re-arms when the price moves back by 0.5% of the target. For percentage alerts the margin is 0.5 points, or half the target if that is smaller. Percentage alerts on stocks and gold also start over each trading day.
+- An alert whose condition is already true when created starts disarmed.
+- A perpetual price must pass the target by the same margin to fire, so a switch from spot does not look like a move.
+- Messages are sent separately, with retries after 5 seconds up to about 10 minutes, for 6 hours. A rejected token or chat is not retried. A crash between sending and recording can repeat a message.
+
 ## API
 
-All routes are read-only. Prices are decimal strings and times are UTC.
+Prices are decimal strings and times are UTC.
 
 | Endpoint | Returns |
 |---|---|
@@ -91,16 +101,24 @@ All routes are read-only. Prices are decimal strings and times are UTC.
 | `GET /api/v1/instruments/{symbol}/outlook` | Technical outlook, or null without enough history |
 | `GET /api/v1/news` | 12 newest stories. Optional `symbol` or `asset_class` |
 | `GET /api/v1/stream` | Server-sent events: one `snapshot`, then a `quote` per update |
+| `GET /api/v1/features` | Whether personal features are on |
+| `GET /api/v1/alerts` | Alerts and the 20 newest messages |
+| `POST /api/v1/alerts` | Creates an alert from `symbol`, `condition` (`above`, `below`, `move`), `target`, and optional `note` |
+| `PATCH /api/v1/alerts/{id}` | Pauses or resumes with `{"paused": true}` |
+| `DELETE /api/v1/alerts/{id}` | Deletes an alert |
+| `POST /api/v1/alerts/test` | Sends a test message to Telegram |
 | `GET /health/live`, `GET /health/ready` | Health. Redis is reported but optional |
 | `GET /metrics` | Prometheus text: open streams, seconds since each price |
 
-nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
+The alert routes exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
 
 ## Data
 
 - `instruments`: display details plus which source supplies prices and history. To add an asset from an existing source, insert a row in a new migration.
 - `candles`: 5-minute rows, pruned after 35 days, and daily rows, kept forever. Longer bins are computed in SQL.
 - `news`: one row per asset and headline, pruned after 60 days.
+- `alerts`: at most 50 rows, with their armed state.
+- `alert_events`: one row per fired alert, with its message and delivery state. Kept after the alert is deleted.
 - Redis keys: `quote:{symbol}` (no expiry), `candles:{symbol}:{range}` (1 min for `1d`, otherwise 5 min), `sparklines` (1 min), `outlook:{symbol}` (5 min).
 - If Redis is down, prices still flow from memory and charts read Postgres.
 
@@ -112,6 +130,7 @@ nginx only proxies `/api/`, so health and metrics stay internal. Errors look lik
 | `api/client.ts` | REST queries |
 | `features/dashboard/` | Market hours and price cards |
 | `features/detail/` | Asset page, chart, data table |
+| `features/alerts/` | Alert form and the alerts page |
 | `components/`, `lib/` | Shared UI, formatting, theme, and pins |
 | `index.css` | Design tokens for the dark and light themes |
 
@@ -123,6 +142,8 @@ nginx only proxies `/api/`, so health and metrics stay internal. Errors look lik
 
 - Per client: 120 requests a minute and 10 event streams. In total: 200 streams.
 - Symbols and ranges are checked against known values. Users never influence outbound URLs.
+- Alert routes require a `Host` from `WEB_ORIGINS`, which stops DNS rebinding. Writes also require a matching `Origin`, which stops other websites from writing through the owner's browser. Neither replaces a login: anyone who can open the page can manage alerts.
+- Telegram messages go only to the chat in the settings. The bot token is part of Telegram's URLs, so URLs are removed from request errors.
 - Outbound calls are HTTPS only, without redirects, with timeouts and a 4 MB limit.
 - In production the app's database role cannot change the schema, and Postgres and Redis are on a network with no outside access.
 - nginx sets a strict content security policy and overwrites `X-Real-IP`, which the backend trusts only when `TRUST_PROXY=true`.

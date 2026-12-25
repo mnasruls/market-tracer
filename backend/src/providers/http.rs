@@ -29,12 +29,13 @@ pub async fn fetch_text(request: RequestBuilder) -> Result<String, ProviderError
 
 /// Sends a request, refusing error statuses and oversized bodies.
 async fn fetch(request: RequestBuilder) -> Result<Vec<u8>, ProviderError> {
-    let mut response = request.send().await?;
+    // Errors normally include the URL, which can hold a secret token.
+    let mut response = request.send().await.map_err(reqwest::Error::without_url)?;
     if !response.status().is_success() {
         return Err(ProviderError::Status(response.status().as_u16()));
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await? {
+    while let Some(chunk) = response.chunk().await.map_err(reqwest::Error::without_url)? {
         if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
             return Err(ProviderError::TooLarge(MAX_RESPONSE_BYTES));
         }

@@ -108,3 +108,32 @@ export interface Story {
   symbols: string[];
   published_at: string;
 }
+
+export type AlertCondition = "above" | "below" | "move";
+
+export interface PriceAlert {
+  id: number;
+  symbol: string;
+  condition: AlertCondition;
+  /** A price, or a percentage for "move". */
+  target: string;
+  note: string;
+  paused: boolean;
+  /** Set while the condition is already reported and must first reverse. */
+  disarmed_at: string | null;
+  created_at: string;
+}
+
+export interface AlertEvent {
+  id: number;
+  symbol: string;
+  message: string;
+  delivery: "pending" | "sent" | "failed" | "skipped";
+  created_at: string;
+}
+
+export interface AlertsView {
+  telegram: boolean;
+  alerts: PriceAlert[];
+  events: AlertEvent[];
+}

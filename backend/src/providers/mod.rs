@@ -6,6 +6,7 @@ pub mod gold;
 pub mod http;
 pub mod hyperliquid;
 pub mod news;
+pub mod telegram;
 pub mod yahoo;
 
 use rust_decimal::{Decimal, prelude::FromPrimitive};

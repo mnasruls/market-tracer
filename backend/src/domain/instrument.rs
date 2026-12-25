@@ -30,3 +30,28 @@ pub struct Instrument {
     #[serde(skip)]
     pub news_keywords: Vec<String>,
 }
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    pub fn bbri() -> Instrument {
+        Instrument {
+            symbol: "BBRI".into(),
+            name: "Bank Rakyat Indonesia".into(),
+            asset_class: "id_bank".into(),
+            market: Market::Idx,
+            currency: "IDR".into(),
+            unit: "share".into(),
+            price_decimals: 0,
+            quote_source: "yahoo".into(),
+            quote_symbol: "BBRI.JK".into(),
+            history_source: "yahoo".into(),
+            history_symbol: "BBRI.JK".into(),
+            history_basis: "spot".into(),
+            news_language: "id".into(),
+            news_query: String::new(),
+            news_keywords: Vec::new(),
+        }
+    }
+}

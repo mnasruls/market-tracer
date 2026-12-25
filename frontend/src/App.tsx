@@ -1,7 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { Link, Route, Routes } from "react-router";
+import { featuresQuery } from "./api/alerts";
 import { useConnection } from "./api/quotes";
 import { Header } from "./components/Header";
+import { AlertsPage } from "./features/alerts/AlertsPage";
 import { Dashboard } from "./features/dashboard/Dashboard";
 import { useTheme } from "./lib/storage";
 
@@ -11,9 +14,16 @@ const Detail = lazy(() => import("./features/detail/Detail"));
 export function App() {
   const [theme, toggleTheme] = useTheme();
   const connection = useConnection();
+  const features = useQuery(featuresQuery);
+  const personal = features.data?.personal ?? false;
   return (
     <div className="mx-auto max-w-[1240px] px-4 pb-10 sm:px-6">
-      <Header theme={theme} onToggleTheme={toggleTheme} connection={connection} />
+      <Header
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        connection={connection}
+        showAlerts={personal}
+      />
       {connection === "lost" && (
         <p
           role="alert"
@@ -27,7 +37,8 @@ export function App() {
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="asset/:symbol" element={<Detail theme={theme} />} />
-            <Route path="*" element={<NotFound />} />
+            {personal && <Route path="alerts" element={<AlertsPage />} />}
+            <Route path="*" element={features.isPending ? null : <NotFound />} />
           </Routes>
         </Suspense>
       </main>

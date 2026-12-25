@@ -2,6 +2,7 @@ pub mod error;
 pub mod handlers;
 pub mod insights;
 pub mod limits;
+pub mod personal;
 pub mod stream;
 
 use std::{sync::Arc, time::Duration};
@@ -11,7 +12,7 @@ use axum::{
     Router,
     http::{HeaderValue, Method, StatusCode, header},
     middleware,
-    routing::get,
+    routing::{get, patch, post},
 };
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -22,6 +23,7 @@ use tower_http::{
 
 use crate::{domain::instrument::Instrument, services::hub::Hub, storage::cache::Cache};
 use limits::{RateLimiter, StreamSlots};
+use personal::Personal;
 
 const REQUESTS_PER_MINUTE: u32 = 120;
 const STREAMS_PER_CLIENT: usize = 10;
@@ -35,6 +37,8 @@ pub struct AppState {
     pub instruments: Arc<[Instrument]>,
     pub slots: Arc<StreamSlots>,
     pub shutdown: CancellationToken,
+    /// Present only when personal features are switched on.
+    pub personal: Option<Arc<Personal>>,
 }
 
 impl AppState {
@@ -44,9 +48,18 @@ impl AppState {
         cache: Cache,
         instruments: Vec<Instrument>,
         shutdown: CancellationToken,
+        personal: Option<Personal>,
     ) -> Self {
         let slots = Arc::new(StreamSlots::new(STREAMS_PER_CLIENT, STREAMS_TOTAL));
-        Self { hub, pool, cache, instruments: instruments.into(), slots, shutdown }
+        Self {
+            hub,
+            pool,
+            cache,
+            instruments: instruments.into(),
+            slots,
+            shutdown,
+            personal: personal.map(Arc::new),
+        }
     }
 
     pub fn instrument(&self, symbol: &str) -> Option<&Instrument> {
@@ -56,7 +69,7 @@ impl AppState {
 
 pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> Result<Router> {
     let limiter = Arc::new(RateLimiter::new(REQUESTS_PER_MINUTE));
-    let api = Router::new()
+    let mut api = Router::new()
         .route("/instruments", get(handlers::instruments))
         .route("/quotes", get(handlers::quotes))
         .route("/markets", get(handlers::markets))
@@ -64,7 +77,17 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/instruments/{symbol}/candles", get(handlers::candles))
         .route("/instruments/{symbol}/outlook", get(insights::outlook))
         .route("/news", get(insights::news))
-        .route("/stream", get(stream::quotes))
+        .route("/features", get(personal::features))
+        .route("/stream", get(stream::quotes));
+    if let Some(settings) = state.personal.clone() {
+        let routes = Router::new()
+            .route("/alerts", get(personal::list).post(personal::create))
+            .route("/alerts/{id}", patch(personal::update).delete(personal::delete))
+            .route("/alerts/test", post(personal::test_message))
+            .layer(middleware::from_fn_with_state(settings, personal::guard));
+        api = api.merge(routes);
+    }
+    let api = api
         .fallback(handlers::not_found)
         .layer(middleware::from_fn_with_state(limiter, limits::enforce))
         .layer(middleware::from_fn_with_state(trust_proxy, limits::identify));

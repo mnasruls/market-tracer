@@ -14,6 +14,12 @@ pub struct Config {
     /// Read the client address from `X-Real-IP`. Only safe behind our proxy.
     pub trust_proxy: bool,
     pub log_json: bool,
+    /// Alerts. Off by default because the app has no login.
+    pub personal_features: bool,
+    /// Addresses the page is opened at. Personal endpoints refuse all others.
+    pub web_origins: Vec<String>,
+    pub telegram_bot_token: Option<String>,
+    pub telegram_chat_id: Option<String>,
 }
 
 impl Config {
@@ -26,12 +32,26 @@ impl Config {
             cors_origin: optional("CORS_ORIGIN"),
             trust_proxy: parsed("TRUST_PROXY", "false")?,
             log_json: parsed("LOG_JSON", "false")?,
+            personal_features: parsed("PERSONAL_FEATURES", "false")?,
+            web_origins: list("WEB_ORIGINS"),
+            telegram_bot_token: optional("TELEGRAM_BOT_TOKEN"),
+            telegram_chat_id: optional("TELEGRAM_CHAT_ID"),
         })
     }
 }
 
 fn optional(name: &str) -> Option<String> {
     env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+/// Comma-separated values, without spaces or trailing slashes.
+fn list(name: &str) -> Vec<String> {
+    optional(name)
+        .unwrap_or_default()
+        .split(',')
+        .map(|value| value.trim().trim_end_matches('/').to_owned())
+        .filter(|value| !value.is_empty())
+        .collect()
 }
 
 fn required(name: &str) -> Result<String> {

@@ -2,7 +2,7 @@
 
 A dashboard with no login for tracking stock, crypto, and gold prices. It is for the owner's personal use first; a public release may come later.
 
-**Status:** Phases 1 to 5 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
+**Status:** Phases 1 to 5, 8, and 9 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
 
 | Phase | Status |
 |---|---|
@@ -14,7 +14,7 @@ A dashboard with no login for tracking stock, crypto, and gold prices. It is for
 | 6. Private VPS deployment | Docker setup, limits, metrics, and backups are ready and tested locally. No server yet |
 | 7. Optional | Not started |
 | 8. Outlook and news | Done |
-| 9. Price alerts by Telegram | Planned, next |
+| 9. Price alerts by Telegram | Built. Sending a real Telegram message is not yet verified, because it needs the owner's bot token |
 | 10. Portfolio | Planned |
 | 11. Event calendar | Planned |
 | 12. Chart comparison and news markers | Planned |
@@ -144,7 +144,7 @@ A message arrives when a price crosses a level or moves by a set percentage, wit
   - They accept only JSON from our own origin, so another website cannot create alerts through the owner's browser.
   - At most 50 alerts. Messages go only to the chat set in the environment.
   - The bot token is part of Telegram's URLs, so URLs must be stripped from error logs.
-- **Needs from the owner:** a bot token from @BotFather and a chat ID, both in `.env`.
+- **Needs from the owner:** a bot token from @BotFather and a chat ID, both in `.env`. Steps are in [SETUP.md](SETUP.md#3-connect-telegram).
 - **Limit:** alerts work only while the backend runs. On a laptop they stop when it sleeps, so this phase is most useful together with Phase 6.
 - **Done when:** a real alert reaches Telegram once, and tests cover firing, re-arming, restarts, stale prices, and failed deliveries.
 
@@ -230,5 +230,6 @@ Phase 6 (VPS) is best done before or right after Phase 9.
 | Outlook and news stay separate | Headlines are not scored as good or bad, because keyword rules cannot judge that reliably |
 | News source | Google News RSS. Its terms allow personal, non-commercial use only, so it must be replaced before a public release |
 | Personal data without a login | Alerts and the portfolio are protected by private network access and are off by default. Adding a login is needed before anyone else uses them |
+| Alerts without Telegram | They still fire and are listed on the page, so the feature works before a bot exists |
 | Alert channel | Telegram: free, reaches the phone, and was reachable from the local network on 26 December 2026 |
 | Language | Rules, plan, docs, and code comments are in English |

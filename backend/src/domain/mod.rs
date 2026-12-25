@@ -1,3 +1,4 @@
+pub mod alert;
 pub mod candle;
 pub mod holidays;
 pub mod indicators;

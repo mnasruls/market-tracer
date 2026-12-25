@@ -2,11 +2,11 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use market_tracer::{
-    api::{self, AppState},
+    api::{self, AppState, personal::Personal},
     config::Config,
     domain::market::Market,
-    providers::http,
-    services::{history, hub::Hub, ingest, news, task::supervise},
+    providers::{http, telegram::Telegram},
+    services::{alerts, history, hub::Hub, ingest, news, task::supervise},
     storage::{cache::Cache, database},
 };
 use tokio::{net::TcpListener, signal, time::timeout};
@@ -85,9 +85,24 @@ async fn main() -> Result<()> {
     let (tasks, token, name) = run("news");
     let (p, c, items) = (pool.clone(), client.clone(), instruments.clone());
     supervise(tasks, token, name, move || news::run(p.clone(), c.clone(), items.clone()));
+
+    let personal = personal_settings(&config, &client)?;
+    if let Some(personal) = &personal {
+        let (tasks, token, name) = run("alerts");
+        let (p, h, items) = (pool.clone(), hub.clone(), instruments.clone());
+        let deliver = personal.telegram.is_some();
+        supervise(tasks, token, name, move || {
+            alerts::watch(p.clone(), h.clone(), items.clone(), deliver)
+        });
+        if let Some(telegram) = personal.telegram.clone() {
+            let (tasks, token, name) = run("alert-delivery");
+            let p = pool.clone();
+            supervise(tasks, token, name, move || alerts::deliver(p.clone(), telegram.clone()));
+        }
+    }
     tracker.close();
 
-    let state = AppState::new(hub, pool.clone(), cache, instruments, shutdown.clone());
+    let state = AppState::new(hub, pool.clone(), cache, instruments, shutdown.clone(), personal);
     let app = api::router(state, config.cors_origin.as_deref(), config.trust_proxy)?;
     let listener = TcpListener::bind(config.bind_addr).await.context("binding the port")?;
     info!(address = %config.bind_addr, "listening");
@@ -101,6 +116,23 @@ async fn main() -> Result<()> {
     let _ = timeout(Duration::from_secs(5), tracker.wait()).await;
     pool.close().await;
     Ok(())
+}
+
+fn personal_settings(config: &Config, client: &reqwest::Client) -> Result<Option<Personal>> {
+    if !config.personal_features {
+        return Ok(None);
+    }
+    anyhow::ensure!(!config.web_origins.is_empty(), "PERSONAL_FEATURES needs WEB_ORIGINS");
+    let telegram = match (&config.telegram_bot_token, &config.telegram_chat_id) {
+        (Some(token), Some(chat)) => Some(
+            Telegram::new(client.clone(), token.clone(), chat.clone())
+                .context("TELEGRAM_BOT_TOKEN is not a valid token")?,
+        ),
+        (None, None) => None,
+        _ => anyhow::bail!("set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or neither"),
+    };
+    info!(telegram = telegram.is_some(), "personal features are on");
+    Ok(Some(Personal { web_origins: config.web_origins.clone(), telegram }))
 }
 
 fn init_logging(json: bool) {

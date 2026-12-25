@@ -32,7 +32,7 @@ A code change is not finished until the related docs are updated in the same cha
 
 | What changed | Update |
 |---|---|
-| How to run, environment, main dependencies | `README.md`, `.env.example` |
+| How to run, environment, main dependencies | `README.md`, `docs/SETUP.md`, `.env.example` |
 | Architecture, data sources, API, schema, limits | `docs/ARCHITECTURE.md` |
 | Docker, server setup, backups | `docs/DEPLOYMENT.md` |
 | Phase status, decisions | `docs/PLAN.md` |
@@ -49,14 +49,14 @@ Docs describe only what exists. Clearly mark anything still planned.
 - Rust: no `unwrap()` or `expect()` in runtime paths; `clippy` must be warning-free.
 - TypeScript: strict mode, no `any`.
 - Parser tests use fixtures of real responses (`backend/tests/fixtures`), not network calls.
-- Every behavior change comes with a unit test. API and SQL changes also need a test in `backend/tests/api.rs`.
+- Every behavior change comes with a unit test. API and SQL changes also need an integration test in `backend/tests/`.
 
 ## Security
 
 - Never commit secrets. Never send API keys to the frontend or logs.
 - Validate all input against allowlists and use parameterized queries.
 - Every outbound call has a timeout and a response size limit.
-- Every new API endpoint needs a rate limit. Endpoints that write data also follow the rules of Phase 9 in `docs/PLAN.md`.
+- Every new API endpoint needs a rate limit. Endpoints that write or return personal data go behind `api/personal.rs`, with its origin check and `PERSONAL_FEATURES` switch.
 - Never present delayed data as Live.
 - Never show a market lean without the note "This is analysis only, not financial advice." and its track record. Do not word it as advice to buy or sell.
 - Do not expose the app to the open internet before the public release work in `docs/PLAN.md`.

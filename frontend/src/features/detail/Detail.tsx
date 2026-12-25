@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { featuresQuery } from "../../api/alerts";
 import { candlesQuery, instrumentsQuery } from "../../api/client";
 import { useQuote } from "../../api/quotes";
 import { RANGES, type Instrument, type Quote, type Range } from "../../api/types";
@@ -19,6 +20,7 @@ import {
 import { withLiveCandle } from "../../lib/liveCandle";
 import type { Theme } from "../../lib/storage";
 import { useNow } from "../../lib/useNow";
+import { AlertForm } from "../alerts/AlertForm";
 import { CandleTable } from "./CandleTable";
 import { OutlookPanel } from "./OutlookPanel";
 import { PriceChart } from "./PriceChart";
@@ -59,6 +61,7 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
   const { symbol, name, currency, price_decimals: decimals } = instrument;
   const [range, setRange] = useState<Range>("1d");
   const quote = useQuote(symbol);
+  const features = useQuery(featuresQuery);
   const query = useQuery({
     ...candlesQuery(symbol, range),
     placeholderData: keepPreviousData,
@@ -134,6 +137,14 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
       )}
       {quote && <Facts quote={quote} instrument={instrument} />}
       <OutlookPanel instrument={instrument} />
+      {features.data?.personal && (
+        <section aria-labelledby="alert-heading" className="mt-10">
+          <h2 id="alert-heading" className="mb-3 text-lg font-semibold">
+            Alert me
+          </h2>
+          <AlertForm instrument={instrument} />
+        </section>
+      )}
       <section aria-labelledby="news-heading" className="mt-10">
         <h2 id="news-heading" className="mb-3 text-lg font-semibold">
           News that can move {name}

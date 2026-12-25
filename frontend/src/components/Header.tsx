@@ -6,6 +6,7 @@ interface Props {
   theme: Theme;
   onToggleTheme: () => void;
   connection: Connection;
+  showAlerts: boolean;
 }
 
 const CONNECTION: Record<Connection, { label: string; dot: string }> = {
@@ -14,7 +15,7 @@ const CONNECTION: Record<Connection, { label: string; dot: string }> = {
   lost: { label: "Reconnecting", dot: "bg-down" },
 };
 
-export function Header({ theme, onToggleTheme, connection }: Props) {
+export function Header({ theme, onToggleTheme, connection, showAlerts }: Props) {
   const { label, dot } = CONNECTION[connection];
   return (
     <header className="flex items-center gap-4 py-5">
@@ -31,9 +32,14 @@ export function Header({ theme, onToggleTheme, connection }: Props) {
         </svg>
         Market Tracer
       </Link>
+      {showAlerts && (
+        <Link to="/alerts" className="text-sm font-medium hover:text-gold">
+          Alerts
+        </Link>
+      )}
       <span role="status" className="flex items-center gap-2 text-sm text-muted">
         <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />
-        {label}
+        <span className="max-sm:sr-only">{label}</span>
       </span>
       <button
         type="button"

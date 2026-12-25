@@ -7,7 +7,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:8090" },
+    // Keeps the original Host header, which the backend checks for alerts.
+    proxy: { "/api": { target: "http://127.0.0.1:8090", changeOrigin: false } },
   },
   test: {
     environment: "jsdom",

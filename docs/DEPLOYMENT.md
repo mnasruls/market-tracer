@@ -15,7 +15,7 @@ The app has no login, so anyone who can reach it can use it. Publish it on a pri
    chmod 600 .env
    ```
 
-   Set both passwords to separate `openssl rand -hex 24` values. Set `WEB_ADDR` to the server's Tailscale address, for example `100.64.0.5:80`.
+   Set both passwords to separate `openssl rand -hex 24` values. Set `WEB_ADDR` to the server's Tailscale address, for example `100.64.0.5:80`, and `WEB_ORIGINS` to the address you will open, `http://100.64.0.5`. For Telegram alerts, follow [Setup](SETUP.md#3-connect-telegram).
 4. Start it:
 
    ```sh
