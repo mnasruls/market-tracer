@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
 
+# This repository uses SHA-256 object names, which needs actions/checkout v6 or later.
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -27,7 +28,7 @@ jobs:
         image: redis:8-alpine
         ports: ["56379:6379"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install 1.98 --profile minimal --component clippy,rustfmt && rustup default 1.98
       - uses: Swatinem/rust-cache@v2
         with:
@@ -43,8 +44,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -59,5 +60,5 @@ jobs:
   file-length:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./scripts/check-file-length.sh
