@@ -14,6 +14,11 @@
   /* Up and down pass the color-blind separation check on both surfaces. */
   --up: #2bb39a;
   --down: #f0705a;
+  /* Comparison lines. Every pair passes the color-blind check on --surface. */
+  --series-1: #5b8def;
+  --series-2: #d08a00;
+  --series-3: #c23f8c;
+  --series-4: #19b3a0;
 }
 
 :root[data-theme="light"] {
@@ -27,6 +32,10 @@
   --gold: #8a5f0e;
   --up: #0f8a74;
   --down: #d1452f;
+  --series-1: #1f6fd1;
+  --series-2: #b07800;
+  --series-3: #a8246c;
+  --series-4: #12a08d;
 }
 
 @theme inline {

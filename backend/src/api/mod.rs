@@ -78,6 +78,7 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
         .route("/sparklines", get(handlers::sparklines))
         .route("/instruments/{symbol}/candles", get(handlers::candles))
         .route("/instruments/{symbol}/outlook", get(insights::outlook))
+        .route("/instruments/{symbol}/news", get(insights::asset_news))
         .route("/news", get(insights::news))
         .route("/events", get(events::list))
         .route("/features", get(personal::features))

@@ -2,7 +2,7 @@
 
 A dashboard with no login for tracking stock, crypto, and gold prices. It is for the owner's personal use first; a public release may come later.
 
-**Status:** Phases 1 to 5 and 8 to 11 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
+**Status:** Phases 1 to 5 and 8 to 12 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
 
 | Phase | Status |
 |---|---|
@@ -17,7 +17,7 @@ A dashboard with no login for tracking stock, crypto, and gold prices. It is for
 | 9. Price alerts by Telegram | Built. Sending a real Telegram message is not yet verified, because it needs the owner's bot token |
 | 10. Portfolio | Done |
 | 11. Event calendar | Done. NVDA's next earnings date is an estimate until Nvidia announces it |
-| 12. Chart comparison and news markers | Planned |
+| 12. Chart comparison and news markers | Done. An "in Rupiah" option for the comparison is not built |
 | 13. Daily AI summary | Planned, needs a budget decision |
 
 ## 1. Tracked assets
@@ -235,6 +235,7 @@ Phase 6 (VPS) is best done before or right after Phase 9.
 | Portfolio values | Calculated in the backend and polled every 5 seconds, so money is never handled as floats in the browser |
 | Gold quantities | Grams only, because local gold is sold by the gram |
 | CSV import | Adds only rows that are not recorded yet, so it both restores and extends a portfolio |
+| Comparison ranges | One week and longer. Exchanges are open at different hours, so a one-day comparison would say nothing |
 | Dividend reminders | Sent on the last trading day that includes the dividend. The calendar day before an ex-date can be a holiday, when it is too late |
 | Alert channel | Telegram: free, reaches the phone, and was reachable from the local network on 26 December 2026 |
 | Language | Rules, plan, docs, and code comments are in English |

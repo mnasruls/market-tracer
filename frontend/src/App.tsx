@@ -1,16 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
 import { Link, Route, Routes } from "react-router";
 import { featuresQuery } from "./api/alerts";
 import { useConnection } from "./api/quotes";
 import { Header } from "./components/Header";
 import { AlertsPage } from "./features/alerts/AlertsPage";
+import { ComparePage } from "./features/compare/ComparePage";
 import { Dashboard } from "./features/dashboard/Dashboard";
+import { Detail } from "./features/detail/Detail";
 import { PortfolioPage } from "./features/portfolio/PortfolioPage";
 import { useTheme } from "./lib/storage";
-
-// The chart library is only needed on this page.
-const Detail = lazy(() => import("./features/detail/Detail"));
 
 export function App() {
   const [theme, toggleTheme] = useTheme();
@@ -33,16 +31,16 @@ export function App() {
           Connection lost. Prices are paused until it returns.
         </p>
       )}
-      <main>
-        <Suspense fallback={<div className="min-h-[70vh]" />}>
-          <Routes>
-            <Route index element={<Dashboard />} />
-            <Route path="asset/:symbol" element={<Detail theme={theme} />} />
-            {personal && <Route path="alerts" element={<AlertsPage />} />}
-            {personal && <Route path="portfolio" element={<PortfolioPage />} />}
-            <Route path="*" element={features.isPending ? null : <NotFound />} />
-          </Routes>
-        </Suspense>
+      {/* Contains margins, so that a page does not shift when it replaces its placeholder. */}
+      <main className="flow-root">
+        <Routes>
+          <Route index element={<Dashboard />} />
+          <Route path="asset/:symbol" element={<Detail theme={theme} />} />
+          <Route path="compare" element={<ComparePage theme={theme} />} />
+          {personal && <Route path="alerts" element={<AlertsPage />} />}
+          {personal && <Route path="portfolio" element={<PortfolioPage />} />}
+          <Route path="*" element={features.isPending ? null : <NotFound />} />
+        </Routes>
       </main>
       <footer className="mt-12 border-t border-line pt-5 text-sm text-muted">
         Times are in your local time zone. Prices can be delayed and are not investment

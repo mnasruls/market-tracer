@@ -21,7 +21,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export function Header({ theme, onToggleTheme, connection, showPersonal }: Props) {
   const { label, dot } = CONNECTION[connection];
   return (
-    <header className="flex items-center gap-4 py-5">
+    <header className="flex items-center gap-3 py-5 sm:gap-4">
       <Link to="/" className="mr-auto flex items-center gap-2.5 text-lg font-bold">
         <svg viewBox="0 0 32 24" className="h-5 text-gold" aria-hidden="true">
           <path
@@ -35,16 +35,21 @@ export function Header({ theme, onToggleTheme, connection, showPersonal }: Props
         </svg>
         <span className={showPersonal ? "max-sm:sr-only" : ""}>Market Tracer</span>
       </Link>
-      {showPersonal && (
-        <nav aria-label="Personal" className="flex gap-4 text-sm font-medium">
-          <NavLink to="/portfolio" className={navLink}>
-            Portfolio
-          </NavLink>
-          <NavLink to="/alerts" className={navLink}>
-            Alerts
-          </NavLink>
-        </nav>
-      )}
+      <nav aria-label="Pages" className="flex gap-3 text-sm font-medium sm:gap-4">
+        <NavLink to="/compare" className={navLink}>
+          Compare
+        </NavLink>
+        {showPersonal && (
+          <>
+            <NavLink to="/portfolio" className={navLink}>
+              Portfolio
+            </NavLink>
+            <NavLink to="/alerts" className={navLink}>
+              Alerts
+            </NavLink>
+          </>
+        )}
+      </nav>
       <span role="status" className="flex items-center gap-2 text-sm text-muted">
         <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />
         <span className="max-sm:sr-only">{label}</span>

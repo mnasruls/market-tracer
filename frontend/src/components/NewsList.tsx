@@ -34,7 +34,7 @@ export function NewsList({ filter }: { filter: NewsFilter }) {
         className={`grid gap-x-8 rounded-xl border border-line bg-surface px-4 transition-opacity sm:px-5 lg:grid-cols-2 ${query.isPlaceholderData ? "opacity-50" : ""}`}
       >
         {query.data.map((story) => (
-          <Item key={story.url} story={story} now={now} />
+          <StoryItem key={story.url} story={story} now={now} />
         ))}
       </ul>
       <p className="mt-2 text-sm text-muted">
@@ -44,7 +44,7 @@ export function NewsList({ filter }: { filter: NewsFilter }) {
   );
 }
 
-function Item({ story, now }: { story: Story; now: Date }) {
+export function StoryItem({ story, now }: { story: Story; now: Date }) {
   return (
     <li className="border-b border-line py-3.5 last:border-b-0 lg:odd:nth-last-2:border-b-0">
       <a

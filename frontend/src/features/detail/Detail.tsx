@@ -1,15 +1,16 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router";
 import { featuresQuery } from "../../api/alerts";
 import { eventsQuery } from "../../api/events";
-import { candlesQuery, instrumentsQuery } from "../../api/client";
+import { assetNewsQuery, candlesQuery, instrumentsQuery } from "../../api/client";
 import { useQuote } from "../../api/quotes";
 import { RANGES, type Instrument, type Quote, type Range } from "../../api/types";
 import { Change } from "../../components/Change";
 import { NewsList } from "../../components/NewsList";
 import { LoadError } from "../../components/LoadError";
 import { Price } from "../../components/Price";
+import { RANGE_NAME, RangePicker } from "../../components/RangePicker";
 import { StatusBadge } from "../../components/StatusBadge";
 import {
   CHANGE_LABEL,
@@ -25,22 +26,18 @@ import { ComingUp } from "../events/ComingUp";
 import { formatDay, dividendAmount } from "../events/eventText";
 import { AlertForm } from "../alerts/AlertForm";
 import { CandleTable } from "./CandleTable";
+import { ChartNews } from "./ChartNews";
+import { groupNews } from "./newsMarks";
 import { dividendsByCandle } from "./dividendMarks";
 import { OutlookPanel } from "./OutlookPanel";
-import { PriceChart } from "./PriceChart";
 
-const RANGE_NAME: Record<Range, string> = {
-  "1d": "1 day",
-  "1w": "1 week",
-  "1m": "1 month",
-  "1y": "1 year",
-  "5y": "5 years",
-};
+// The chart library is large, so the rest of the page does not wait for it.
+const PriceChart = lazy(() => import("./PriceChart"));
 
-export default function Detail({ theme }: { theme: Theme }) {
+export function Detail({ theme }: { theme: Theme }) {
   const { symbol = "" } = useParams();
   const instruments = useQuery(instrumentsQuery);
-  if (instruments.isPending) return <div className="min-h-[70vh]" role="status" />;
+  if (instruments.isPending) return <div className="min-h-screen" role="status" />;
   if (instruments.isError) {
     return <LoadError what="this asset" onRetry={() => void instruments.refetch()} />;
   }
@@ -72,12 +69,21 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
   });
   const series = query.data;
   const calendar = useQuery(eventsQuery(symbol));
+  const interval = series?.interval_seconds ?? 300;
   const candles = series ? withLiveCandle(series, quote) : [];
   const dividends = dividendsByCandle(
     candles,
-    series?.interval_seconds ?? 300,
+    interval,
     calendar.data?.past_dividends ?? [],
   );
+  const [newsShown, setNewsShown] = useState(true);
+  const [selected, setSelected] = useState<number | null>(null);
+  const changeRange = (next: Range) => {
+    setRange(next);
+    setSelected(null);
+  };
+  const stories = useQuery(assetNewsQuery(symbol));
+  const news = groupNews(candles, interval, stories.data ?? []);
   const dividendLabels = new Map(
     [...dividends].map(([time, dividend]) => [
       time,
@@ -94,25 +100,20 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
             {name} <span className="font-normal text-muted">{symbol}</span>
             {quote && <StatusBadge status={quote.status} />}
           </h1>
-          {quote && <Headline quote={quote} instrument={instrument} />}
+          {quote ? (
+            <Headline quote={quote} instrument={instrument} />
+          ) : (
+            <div className="h-[76px] sm:h-[84px]" />
+          )}
         </div>
-        <div
-          role="group"
-          aria-label="Chart range"
-          className="flex rounded-lg border border-line p-1"
-        >
-          {RANGES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === range}
-              title={RANGE_NAME[option]}
-              onClick={() => setRange(option)}
-              className={`min-h-9 rounded-md px-3.5 text-sm font-medium uppercase ${option === range ? "bg-gold text-bg" : "text-muted hover:text-ink"}`}
-            >
-              {option}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to={`/compare?assets=${symbol}`}
+            className="text-sm font-medium text-gold underline"
+          >
+            Compare
+          </Link>
+          <RangePicker ranges={RANGES} value={range} onChange={changeRange} />
         </div>
       </div>
 
@@ -125,17 +126,34 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
           <div
             className={`transition-opacity ${query.isPlaceholderData ? "opacity-50" : ""}`}
           >
-            <PriceChart
-              candles={candles}
-              marks={dividendLabels}
-              intervalSeconds={series?.interval_seconds ?? 300}
-              viewKey={series ? `${symbol}:${series.range}` : ""}
-              currency={currency}
-              decimals={decimals}
-              theme={theme}
-              label={`${name} price chart, ${RANGE_NAME[range]}`}
-            />
+            <Suspense fallback={<div className="h-[396px] sm:h-[480px]" />}>
+              {" "}
+              <PriceChart
+                candles={candles}
+                marks={dividendLabels}
+                newsTimes={newsShown ? news.map((group) => group.time) : []}
+                selectedNews={selected}
+                onSelectNews={setSelected}
+                intervalSeconds={interval}
+                viewKey={series ? `${symbol}:${series.range}` : ""}
+                currency={currency}
+                decimals={decimals}
+                theme={theme}
+                label={`${name} price chart, ${RANGE_NAME[range]}`}
+              />
+            </Suspense>
           </div>
+        )}
+        {(!series || candles.length > 0) && (
+          <ChartNews
+            loading={!series || stories.isPending}
+            groups={news}
+            intervalSeconds={interval}
+            shown={newsShown}
+            onToggle={() => setNewsShown(!newsShown)}
+            selected={selected}
+            onSelect={setSelected}
+          />
         )}
         {dividendLabels.size > 0 && (
           <p className="mt-3 text-sm text-muted">
@@ -150,6 +168,7 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
           </p>
         )}
       </div>
+      {!series && <div className="mt-4 h-[46px]" />}
       {series && candles.length > 0 && (
         <CandleTable
           candles={candles}
@@ -159,7 +178,11 @@ function Asset({ instrument, theme }: { instrument: Instrument; theme: Theme }) 
           decimals={decimals}
         />
       )}
-      {quote && <Facts quote={quote} instrument={instrument} />}
+      {quote ? (
+        <Facts quote={quote} instrument={instrument} />
+      ) : (
+        <div className="mt-6 h-[188px] sm:h-[116px] lg:h-12" />
+      )}
       <ComingUp
         instruments={[instrument]}
         asset={instrument}

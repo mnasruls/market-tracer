@@ -28,7 +28,7 @@ export function AlertsPage() {
   const instruments = useQuery(instrumentsQuery);
   const now = useNow();
   if (alerts.isPending || instruments.isPending) {
-    return <div role="status" aria-label="Loading alerts" className="min-h-[70vh]" />;
+    return <div role="status" aria-label="Loading alerts" className="min-h-screen" />;
   }
   if (alerts.isError || instruments.isError) {
     return <LoadError what="your alerts" onRetry={() => void alerts.refetch()} />;

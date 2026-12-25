@@ -28,7 +28,8 @@ export function ComingUp(props: {
       ) : calendar.isError ? (
         <LoadError what="the calendar" onRetry={() => void calendar.refetch()} />
       ) : (
-        <div className="h-36 rounded-xl bg-surface" />
+        // About as tall as four cards, so the page does not jump.
+        <div className="h-[640px] rounded-xl bg-surface sm:h-[340px] lg:h-[250px]" />
       )}
       {asset && stock && canAdd && <EventForm instrument={asset} />}
     </section>

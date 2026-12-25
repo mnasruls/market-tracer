@@ -26,6 +26,12 @@ export function formatSigned(value: string, decimals: number): string {
   });
 }
 
+export function formatPercent(value: number): string {
+  // Rounded first, so that a tiny loss does not read as -0.00%.
+  const rounded = Number(value.toFixed(2)) || 0;
+  return `${formatSigned(String(rounded), 2)}%`;
+}
+
 export function formatCompact(value: string): string {
   return decimal(value, { notation: "compact", maximumFractionDigits: 2 });
 }

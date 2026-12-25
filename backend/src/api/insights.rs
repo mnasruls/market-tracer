@@ -19,6 +19,8 @@ use crate::{
 
 const OUTLOOK_TTL: Duration = Duration::from_secs(5 * 60);
 const MAX_STORIES: i64 = 12;
+/// Enough to mark charts with every story of about two months.
+const MAX_ASSET_STORIES: i64 = 300;
 
 #[derive(Serialize)]
 struct OutlookResponse<'a> {
@@ -76,4 +78,13 @@ pub async fn news(
         return Err(ApiError::NotFound("unknown symbol or asset class"));
     }
     Ok(Json(news::latest(&state.pool, &symbols, MAX_STORIES).await?))
+}
+
+/// Every stored story about one asset, newest first, for marking charts.
+pub async fn asset_news(
+    State(state): State<AppState>,
+    Path(symbol): Path<String>,
+) -> Result<Json<Vec<Story>>, ApiError> {
+    let item = state.instrument(&symbol).ok_or(ApiError::NotFound("unknown symbol"))?;
+    Ok(Json(news::latest(&state.pool, &[&item.symbol], MAX_ASSET_STORIES).await?))
 }

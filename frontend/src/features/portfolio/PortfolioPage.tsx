@@ -16,7 +16,7 @@ export function PortfolioPage() {
   const instruments = useQuery(instrumentsQuery);
   const [hidden, toggleHidden] = useHiddenAmounts();
   if (portfolio.isPending || instruments.isPending) {
-    return <div role="status" aria-label="Loading portfolio" className="min-h-[70vh]" />;
+    return <div role="status" aria-label="Loading portfolio" className="min-h-screen" />;
   }
   if (!portfolio.data || !instruments.data) {
     const retry = () => void Promise.all([portfolio.refetch(), instruments.refetch()]);

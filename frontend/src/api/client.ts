@@ -60,6 +60,16 @@ export function outlookQuery(symbol: string) {
   });
 }
 
+/** Every stored story about one asset, for marking its chart. */
+export function assetNewsQuery(symbol: string) {
+  return queryOptions({
+    queryKey: ["asset-news", symbol],
+    queryFn: ({ signal }) =>
+      get<Story[]>(`/instruments/${encodeURIComponent(symbol)}/news`, signal),
+    refetchInterval: 15 * MINUTE,
+  });
+}
+
 /** Which stories to show: one asset, one asset class, or everything. */
 export type NewsFilter = { symbol: string } | { asset_class: AssetClass } | null;
 

@@ -249,6 +249,9 @@ async fn news_merges_one_story_across_assets_and_filters() {
     let (_, class) = get(&app, "/api/v1/news?asset_class=id_bank").await;
     assert_eq!(class.as_array().unwrap().len(), 1);
     assert_eq!(get(&app, "/api/v1/news?symbol=x'--").await.0, StatusCode::NOT_FOUND);
+    let (_, asset) = get(&app, "/api/v1/instruments/BMRI/news").await;
+    assert_eq!(asset[0]["title"], "Saham BBRI dan BMRI bagi dividen");
+    assert_eq!(get(&app, "/api/v1/instruments/NOPE/news").await.0, StatusCode::NOT_FOUND);
 
     let cutoff = Utc::now() - TimeDelta::minutes(3);
     assert_eq!(news::prune(&app.pool, cutoff).await.unwrap(), 2);

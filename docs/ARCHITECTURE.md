@@ -133,6 +133,7 @@ Prices are decimal strings and times are UTC.
 | `GET /api/v1/sparklines` | Up to 60 recent closes per asset |
 | `GET /api/v1/instruments/{symbol}/candles?range=` | Candles for `1d`, `1w`, `1m`, `1y`, or `5y` |
 | `GET /api/v1/instruments/{symbol}/outlook` | Technical outlook, or null without enough history |
+| `GET /api/v1/instruments/{symbol}/news` | Up to 300 stored stories about one asset, to mark its chart |
 | `GET /api/v1/news` | 12 newest stories. Optional `symbol` or `asset_class` |
 | `GET /api/v1/events` | Dates in the next 120 days and missing years. With `symbol`, only what concerns that asset, plus its past dividends |
 | `GET /api/v1/stream` | Server-sent events: one `snapshot`, then a `quote` per update |
@@ -174,6 +175,7 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 | `api/quoteStore.ts` | Event stream connection, reconnects, latest quotes |
 | `api/client.ts` | REST queries |
 | `features/dashboard/` | Market hours and price cards |
+| `features/compare/` | Several assets on one percentage chart |
 | `features/detail/` | Asset page, chart, data table |
 | `features/alerts/` | Alert form and the alerts page |
 | `features/events/` | Upcoming dates and the form to add one |
@@ -183,6 +185,9 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 
 - Each card subscribes to its own symbol, so one update re-renders one card.
 - Live quotes extend the last candle, unless the chart and quote measure different things (spot against futures).
+- The comparison starts at the first moment every chosen asset has a price, and each asset keeps its last known close while its market is closed. It uses the ordinary candle endpoint. Each asset stays in its own currency.
+- Comparison colors belong to slots, so removing one asset does not recolor the others. The colors (`--series-1` to `--series-4`) were checked for color blindness in every pair, on both themes. Check again before changing them.
+- News dots are grouped per hour on one-day charts, per day on week and month charts, and per candle beyond that. A dot says when a story was published, never that it moved the price. Buttons under the chart open every dot without a mouse.
 - While disconnected, every price is shown as stale.
 
 ## Security
