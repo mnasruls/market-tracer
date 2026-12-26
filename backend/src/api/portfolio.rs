@@ -78,7 +78,7 @@ pub async fn show(State(state): State<AppState>) -> Result<Json<Portfolio>, ApiE
         Some(Rate { usd_idr: converted.rate, received_at, status: view.status })
     });
     let mut holdings = Vec::new();
-    for item in state.instruments.iter() {
+    for item in state.watchlist.current().iter() {
         let trades: Vec<&Trade> =
             recorded.iter().map(|row| &row.trade).filter(|row| row.symbol == item.symbol).collect();
         if trades.is_empty() {
@@ -103,7 +103,7 @@ pub async fn show(State(state): State<AppState>) -> Result<Json<Portfolio>, ApiE
 
 fn validate(state: &AppState, trade: &Trade) -> Result<(), &'static str> {
     let item = state.instrument(&trade.symbol).ok_or("unknown symbol")?;
-    trade.validate(item, today())
+    trade.validate(&item, today())
 }
 
 pub async fn create(

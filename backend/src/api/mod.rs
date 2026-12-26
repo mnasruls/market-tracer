@@ -6,6 +6,7 @@ pub mod limits;
 pub mod personal;
 pub mod portfolio;
 pub mod stream;
+pub mod watchlist;
 
 use std::{sync::Arc, time::Duration};
 
@@ -23,11 +24,17 @@ use tower_http::{
     timeout::TimeoutLayer, trace::TraceLayer,
 };
 
-use crate::{domain::instrument::Instrument, services::hub::Hub, storage::cache::Cache};
+use crate::{
+    domain::instrument::Instrument,
+    services::{hub::Hub, watchlist::Watchlist},
+    storage::cache::Cache,
+};
 use limits::{RateLimiter, StreamSlots};
 use personal::Personal;
 
 const REQUESTS_PER_MINUTE: u32 = 120;
+/// Each of these calls outside sources, so they get their own lower limit.
+const LOOKUPS_PER_MINUTE: u32 = 20;
 const STREAMS_PER_CLIENT: usize = 10;
 const STREAMS_TOTAL: usize = 200;
 
@@ -36,7 +43,7 @@ pub struct AppState {
     pub hub: Arc<Hub>,
     pub pool: PgPool,
     pub cache: Cache,
-    pub instruments: Arc<[Instrument]>,
+    pub watchlist: Arc<Watchlist>,
     pub slots: Arc<StreamSlots>,
     pub shutdown: CancellationToken,
     /// Present only when personal features are switched on.
@@ -48,24 +55,16 @@ impl AppState {
         hub: Arc<Hub>,
         pool: PgPool,
         cache: Cache,
-        instruments: Vec<Instrument>,
+        watchlist: Arc<Watchlist>,
         shutdown: CancellationToken,
         personal: Option<Personal>,
     ) -> Self {
         let slots = Arc::new(StreamSlots::new(STREAMS_PER_CLIENT, STREAMS_TOTAL));
-        Self {
-            hub,
-            pool,
-            cache,
-            instruments: instruments.into(),
-            slots,
-            shutdown,
-            personal: personal.map(Arc::new),
-        }
+        Self { hub, pool, cache, watchlist, slots, shutdown, personal: personal.map(Arc::new) }
     }
 
-    pub fn instrument(&self, symbol: &str) -> Option<&Instrument> {
-        self.instruments.iter().find(|item| item.symbol == symbol)
+    pub fn instrument(&self, symbol: &str) -> Option<Instrument> {
+        self.watchlist.current().iter().find(|item| item.symbol == symbol).cloned()
     }
 }
 
@@ -87,7 +86,12 @@ pub fn router(state: AppState, cors_origin: Option<&str>, trust_proxy: bool) -> 
     let mut uploads = Router::new();
     if let Some(settings) = state.personal.clone() {
         let guard = middleware::from_fn_with_state(settings, personal::guard);
+        let lookups = Arc::new(RateLimiter::new(LOOKUPS_PER_MINUTE));
         let routes = Router::new()
+            .route("/watchlist", post(watchlist::add))
+            .route("/watchlist/search", get(watchlist::search))
+            .route_layer(middleware::from_fn_with_state(lookups, limits::enforce))
+            .route("/watchlist/{symbol}", delete(watchlist::remove))
             .route("/alerts", get(personal::list).post(personal::create))
             .route("/alerts/{id}", patch(personal::update).delete(personal::delete))
             .route("/alerts/test", post(personal::test_message))

@@ -1,4 +1,4 @@
-export type AssetClass = "id_bank" | "us_stock" | "crypto" | "gold";
+export type AssetClass = "id_bank" | "id_stock" | "us_stock" | "crypto" | "gold";
 export type MarketId = "idx" | "nasdaq" | "crypto" | "gold";
 export type Status = "live" | "delayed" | "closed" | "stale";
 export type Source = "binance" | "hyperliquid" | "yahoo" | "gold_api";

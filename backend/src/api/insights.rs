@@ -71,8 +71,8 @@ pub async fn news(
     query: Result<Query<NewsQuery>, QueryRejection>,
 ) -> Result<Json<Vec<Story>>, ApiError> {
     let Query(query) = query.map_err(|_| ApiError::BadRequest("invalid query"))?;
-    let symbols: Vec<&str> = state
-        .instruments
+    let instruments = state.watchlist.current();
+    let symbols: Vec<&str> = instruments
         .iter()
         .filter(|item| query.symbol.as_ref().is_none_or(|symbol| *symbol == item.symbol))
         .filter(|item| query.asset_class.as_ref().is_none_or(|class| *class == item.asset_class))

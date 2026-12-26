@@ -57,6 +57,11 @@ impl Hub {
         true
     }
 
+    /// Forgets an asset that is no longer tracked.
+    pub fn remove(&self, symbol: &str) {
+        self.latest.write().unwrap_or_else(PoisonError::into_inner).remove(symbol);
+    }
+
     /// Announces quotes whose status changed without a new price, such as when
     /// a market closes or a source goes silent.
     pub fn refresh_statuses(&self) {

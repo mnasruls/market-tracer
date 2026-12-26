@@ -5,3 +5,4 @@ pub mod events;
 pub mod news;
 pub mod portfolio;
 pub mod summary;
+pub mod watchlist;

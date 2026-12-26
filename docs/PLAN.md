@@ -2,7 +2,7 @@
 
 A dashboard with no login for tracking stock, crypto, and gold prices. It is for the owner's personal use first; a public release may come later.
 
-**Status:** Phases 1 to 5 and 8 to 13 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
+**Status:** Phases 1 to 5 and 8 to 14 are built, except the Finnhub source. Phase 6 is prepared but not deployed.
 
 | Phase | Status |
 |---|---|
@@ -19,8 +19,12 @@ A dashboard with no login for tracking stock, crypto, and gold prices. It is for
 | 11. Event calendar | Done. NVDA's next earnings date is an estimate until Nvidia announces it |
 | 12. Chart comparison and news markers | Done. An "in Rupiah" option for the comparison is not built |
 | 13. Daily AI summary | Built and tested against a mock. No real summary yet, because it needs the owner's API key. The week of reading is still open |
+| 14. Custom watchlist | Done. An added stock during a live session is not yet observed |
+| 15. Portfolio history | Proposed, not started |
 
 ## 1. Tracked assets
+
+The starting list. The owner can add more since Phase 14.
 
 | Asset | Symbol | Currency | Source | Freshness |
 |---|---|---|---|---|
@@ -198,8 +202,24 @@ A short morning brief on what moved, why it may have, and what is coming up.
 - **Correctness:** numbers are inserted by our code, not written by the model. Every claim links to its headline. If the service fails, the page works as before.
 - **Security:** headlines are untrusted text and may contain instructions aimed at the model. The model gets no tools, and its output is shown as plain text only.
 - **Cost:** one call a day, with a hard monthly limit of $5 by default. At the prices of 26 December 2026 ($4 per million input tokens and $20 per million output tokens), a day is estimated at $0.05 to $0.08, so about $2 a month. A single call cannot cost more than about $0.40.
-- **Needs from the owner:** an API key; see [Setup](SETUP.md#7-daily-ai-summary).
+- **Needs from the owner:** an API key; see [Setup](SETUP.md#8-daily-ai-summary).
 - **Done when:** a week of summaries has been read against its sources without invented facts.
+
+### Phase 14: Custom watchlist
+
+Assets can be added and removed on the page instead of in code.
+
+- **Search:** by name or ticker, for Indonesian stocks, US stocks and ETFs, and Binance coins.
+- **Backend:** one shared list that every job follows without a restart, checks before an asset is added, and a limit of 30 assets.
+- **Frontend:** a watchlist page, opened from the dashboard.
+- **Correctness:** a coin with the same ticker as another must not get the wrong price, and removing an asset must not break the portfolio.
+- **Security:** the same protections as Phase 9, plus a lower rate limit, because searches call outside sources.
+- **Done when:** an asset from each market can be added from the real sources and shows its price, chart, and news without a restart.
+
+### Phase 15: Portfolio history (proposed)
+
+- The portfolio's value over time, compared with an index or with holding Bitcoin.
+- Needs daily USD/IDR history, which would also allow the "in Rupiah" comparison left open in Phase 12.
 
 ### Order and dependencies
 
@@ -241,4 +261,7 @@ Phase 6 (VPS) is best done before or right after Phase 9.
 | AI provider | Claude Opus 5.6 through the official Rust SDK. Chosen for accuracy with untrusted headlines, since one call a day keeps it cheap. Anthropic keeps the requests for 30 days; they hold only public data |
 | AI spending limit | $5 a month, reserved in the database before each call. The owner can change it in the settings |
 | Summary numbers | A text with any digit in it is dropped, so an invented figure cannot reach the page |
+| Watchlist limit | 30 assets, to stay polite to free sources that could block us |
+| Coin names | From Yahoo, because Binance publishes only tickers. A price check makes sure both mean the same coin |
+| Removing assets | Hides them and keeps their history, so a mistake is easy to undo. Alerts are deleted |
 | Language | Rules, plan, docs, and code comments are in English |

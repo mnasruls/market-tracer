@@ -10,6 +10,7 @@ pub mod hyperliquid;
 pub mod news;
 pub mod telegram;
 pub mod yahoo;
+pub mod yahoo_search;
 
 use rust_decimal::{Decimal, prelude::FromPrimitive};
 

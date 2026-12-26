@@ -72,11 +72,16 @@ pub async fn list(
     let rows = store::between(&state.pool, from, today + AHEAD).await?;
     let (upcoming, past): (Vec<Stored>, Vec<Stored>) = rows
         .into_iter()
-        .filter(|row| asset.is_none_or(|asset| concerns(&row.event, asset)))
+        .filter(|row| match (&asset, &row.event.symbol) {
+            (Some(asset), _) => concerns(&row.event, asset),
+            // Leaves out assets that are no longer tracked.
+            (None, Some(symbol)) => state.watchlist.contains(symbol),
+            (None, None) => true,
+        })
         .partition(|row| row.event.is_upcoming(now));
     let view = |row: Stored| {
         let item = row.event.symbol.as_ref().and_then(|symbol| state.instrument(symbol));
-        view(row, item)
+        view(row, item.as_ref())
     };
     let known = store::known_years(&state.pool).await?;
     Ok(Json(Calendar {
@@ -131,7 +136,7 @@ pub async fn create(
 ) -> Result<StatusCode, ApiError> {
     let Json(new) = body.map_err(|_| ApiError::BadRequest("invalid event"))?;
     let item = state.instrument(&new.symbol).ok_or(ApiError::NotFound("unknown symbol"))?;
-    if !matches!(item.asset_class.as_str(), "id_bank" | "us_stock")
+    if !matches!(item.asset_class.as_str(), "id_bank" | "id_stock" | "us_stock")
         || !matches!(new.kind, Kind::Dividend | Kind::Earnings)
     {
         return Err(ApiError::BadRequest("only stock dividends and earnings can be added"));

@@ -1,6 +1,6 @@
 //! Background jobs that keep the hub supplied with prices.
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use chrono::{TimeDelta, Utc};
 use futures_util::StreamExt;
@@ -12,7 +12,7 @@ use tokio::{
 };
 use tracing::{info, warn};
 
-use super::{hub::Hub, task::Backoff};
+use super::{hub::Hub, task::Backoff, watchlist::Watchlist};
 use crate::{
     domain::{candle::Interval, instrument::Instrument, market::Market, quote::Source},
     providers::{ProviderError, binance, gold, hyperliquid, yahoo},
@@ -25,25 +25,49 @@ const FALLBACK_POLL: Duration = Duration::from_secs(5);
 const FALLBACK_AFTER: TimeDelta = TimeDelta::seconds(20);
 const RATE_POLL: Duration = Duration::from_secs(5 * 60);
 
+/// A fallback price further than this from the last known one is more likely
+/// to be another coin with the same ticker.
+const MAX_FALLBACK_GAP: Decimal = Decimal::from_parts(2, 0, 0, false, 1);
+
 /// Instruments whose live price comes from the given source.
-pub fn quoted_by(instruments: &[Instrument], source: &str) -> Vec<Instrument> {
-    instruments.iter().filter(|item| item.quote_source == source).cloned().collect()
+fn quoted_by(watchlist: &Watchlist, source: &str) -> Vec<Instrument> {
+    watchlist.current().iter().filter(|item| item.quote_source == source).cloned().collect()
 }
 
-pub async fn stream_crypto(hub: Arc<Hub>, instruments: Vec<Instrument>) {
-    if instruments.is_empty() {
-        return std::future::pending().await;
-    }
-    let symbols: HashMap<String, String> =
-        instruments.iter().map(|item| (item.quote_symbol.clone(), item.symbol.clone())).collect();
-    let pairs: Vec<String> = symbols.keys().cloned().collect();
+/// Symbols by Binance pair.
+fn crypto_pairs(watchlist: &Watchlist) -> BTreeMap<String, String> {
+    quoted_by(watchlist, "binance")
+        .into_iter()
+        .map(|item| (item.quote_symbol, item.symbol))
+        .collect()
+}
+
+pub async fn stream_crypto(hub: Arc<Hub>, watchlist: Arc<Watchlist>) {
+    let mut changes = watchlist.subscribe();
     let mut backoff = Backoff::new();
     loop {
+        changes.borrow_and_update();
+        let symbols = crypto_pairs(&watchlist);
+        if symbols.is_empty() {
+            let _ = changes.changed().await;
+            continue;
+        }
+        let pairs: Vec<String> = symbols.keys().cloned().collect();
         match binance::ticker_stream(&pairs).await {
             Ok(stream) => {
-                info!("Binance stream connected");
+                info!(pairs = pairs.len(), "Binance stream connected");
                 let mut stream = std::pin::pin!(stream);
-                while let Some(message) = stream.next().await {
+                loop {
+                    let message = tokio::select! {
+                        message = stream.next() => message,
+                        Ok(()) = changes.changed() => {
+                            if crypto_pairs(&watchlist) == symbols {
+                                continue;
+                            }
+                            break;
+                        }
+                    };
+                    let Some(message) = message else { break };
                     let quote = message.and_then(|ticker| {
                         let symbol = symbols
                             .get(&ticker.pair)
@@ -61,6 +85,10 @@ pub async fn stream_crypto(hub: Arc<Hub>, instruments: Vec<Instrument>) {
             }
             Err(error) => warn!(%error, "Binance connection failed"),
         }
+        if crypto_pairs(&watchlist) != symbols {
+            // Our own change, not a failure.
+            continue;
+        }
         let delay = backoff.next_delay();
         warn!(?delay, "reconnecting to Binance");
         sleep(delay).await;
@@ -68,52 +96,55 @@ pub async fn stream_crypto(hub: Arc<Hub>, instruments: Vec<Instrument>) {
 }
 
 /// Polls Hyperliquid only for symbols Binance has stopped updating.
-pub async fn fall_back_crypto(hub: Arc<Hub>, client: Client, instruments: Vec<Instrument>) {
+pub async fn fall_back_crypto(hub: Arc<Hub>, client: Client, watchlist: Arc<Watchlist>) {
     let mut ticks = interval(FALLBACK_POLL);
     // Give Binance time to connect before judging it.
     sleep(Duration::from_secs(10)).await;
     loop {
         ticks.tick().await;
         let deadline = Utc::now() - FALLBACK_AFTER;
-        let missing: Vec<String> = instruments
-            .iter()
+        let missing: Vec<String> = quoted_by(&watchlist, "binance")
+            .into_iter()
             .filter(|item| {
                 hub.get(&item.symbol).is_none_or(|quote| {
                     quote.source == Source::Hyperliquid || quote.received_at < deadline
                 })
             })
-            .map(|item| item.symbol.clone())
+            .map(|item| item.symbol)
             .collect();
         if missing.is_empty() {
             continue;
         }
         match hyperliquid::fetch_quotes(&client, &missing).await {
             Ok(quotes) => quotes.into_iter().for_each(|quote| {
-                hub.publish(quote);
+                let known = hub.get(&quote.symbol).map(|known| known.price);
+                if is_plausible(quote.price, known) && watchlist.contains(&quote.symbol) {
+                    hub.publish(quote);
+                }
             }),
             Err(error) => warn!(%error, "Hyperliquid fallback failed"),
         }
     }
 }
 
+fn is_plausible(price: Decimal, known: Option<Decimal>) -> bool {
+    known.is_none_or(|known| (price - known).abs() <= known * MAX_FALLBACK_GAP)
+}
+
 /// Polls one exchange's stocks, slowly while it is closed.
-pub async fn poll_stocks(
-    hub: Arc<Hub>,
-    client: Client,
-    market: Market,
-    instruments: Vec<Instrument>,
-) {
-    let instruments: Vec<Instrument> =
-        instruments.into_iter().filter(|item| item.market == market).collect();
+pub async fn poll_stocks(hub: Arc<Hub>, client: Client, market: Market, watchlist: Arc<Watchlist>) {
     let mut backoff = Backoff::new();
     loop {
         let mut failed = false;
-        for item in &instruments {
+        for item in quoted_by(&watchlist, "yahoo").iter().filter(|item| item.market == market) {
             let chart =
                 yahoo::fetch_chart(&client, &item.quote_symbol, Interval::FiveMinutes, "1d").await;
             match chart.and_then(|chart| chart.quote(item, Utc::now())) {
                 Ok(quote) => {
-                    hub.publish(quote);
+                    // It can have been removed during the request.
+                    if watchlist.contains(&item.symbol) {
+                        hub.publish(quote);
+                    }
                 }
                 Err(error) => {
                     failed = true;
@@ -141,7 +172,7 @@ async fn wait_for_next_poll(market: Market) {
     }
 }
 
-pub async fn poll_gold(hub: Arc<Hub>, client: Client, instruments: Vec<Instrument>) {
+pub async fn poll_gold(hub: Arc<Hub>, client: Client, watchlist: Arc<Watchlist>) {
     let mut ticks = interval(ACTIVE_POLL);
     let mut context = gold::GoldContext::default();
     let mut context_updated: Option<Instant> = None;
@@ -151,7 +182,7 @@ pub async fn poll_gold(hub: Arc<Hub>, client: Client, instruments: Vec<Instrumen
             context.usd_idr = usd_idr(&client).await.or(context.usd_idr);
             context_updated = context.usd_idr.map(|_| Instant::now());
         }
-        for item in &instruments {
+        for item in &quoted_by(&watchlist, "gold_api") {
             context.futures_change_pct =
                 futures_change(&client, item).await.or(context.futures_change_pct);
             let spot = gold::fetch_spot(&client, &item.quote_symbol).await;
@@ -211,5 +242,19 @@ pub async fn watch_statuses(hub: Arc<Hub>) {
     loop {
         ticks.tick().await;
         hub.refresh_statuses();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fallback_price_must_resemble_the_last_one() {
+        let price = |value: i64| Decimal::from(value);
+        assert!(is_plausible(price(100), None));
+        assert!(is_plausible(price(120), Some(price(100))));
+        assert!(!is_plausible(price(121), Some(price(100))));
+        assert!(!is_plausible(price(1), Some(price(100))), "another coin");
     }
 }

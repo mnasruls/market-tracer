@@ -24,7 +24,8 @@ const MINUTE = 60_000;
 export const instrumentsQuery = queryOptions({
   queryKey: ["instruments"],
   queryFn: ({ signal }) => get<Instrument[]>("/instruments", signal),
-  staleTime: Infinity,
+  // The list can change in another tab or on another device.
+  staleTime: MINUTE,
 });
 
 export const marketsQuery = queryOptions({

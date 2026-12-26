@@ -4,6 +4,7 @@ pub mod event;
 pub mod holidays;
 pub mod indicators;
 pub mod instrument;
+pub mod listing;
 pub mod market;
 pub mod news;
 pub mod outlook;

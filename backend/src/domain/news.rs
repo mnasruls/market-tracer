@@ -170,14 +170,17 @@ const NOT_ARTICLES: &[&str] = &[
     "harga hari ini",
 ];
 
-/// Lowercase words separated and surrounded by single spaces.
-fn normalize(text: &str) -> String {
-    let words: Vec<String> = text
+/// Words separated and surrounded by single spaces.
+fn words(text: &str) -> String {
+    let words: Vec<&str> = text
         .split(|letter: char| !letter.is_alphanumeric())
         .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
         .collect();
     format!(" {} ", words.join(" "))
+}
+
+fn normalize(text: &str) -> String {
+    words(text).to_lowercase()
 }
 
 fn mentions(normalized: &str, phrase: &str) -> bool {
@@ -190,9 +193,16 @@ pub fn title_key(title: &str) -> String {
 }
 
 /// Topics of a relevant headline. Empty when it should be ignored.
+///
+/// Keywords ignore case, except those with capitals. Those are tickers, and
+/// many of them are also ordinary words: BUKA means "open" in Indonesian.
 pub fn topics(title: &str, keywords: &[String]) -> Vec<&'static str> {
     let text = normalize(title);
-    let about_asset = keywords.iter().any(|keyword| mentions(&text, keyword));
+    let exact = words(title);
+    let about_asset = keywords.iter().any(|keyword| {
+        let is_ticker = keyword.contains(char::is_uppercase);
+        mentions(if is_ticker { &exact } else { &text }, keyword)
+    });
     if !about_asset || NOT_ARTICLES.iter().any(|phrase| mentions(&text, phrase)) {
         return Vec::new();
     }
@@ -238,6 +248,13 @@ mod tests {
     #[test]
     fn matches_whole_words_only() {
         assert!(bitcoin("Bitcoin second banner in a warm federation").is_empty());
+    }
+
+    #[test]
+    fn tickers_match_only_in_capitals() {
+        let bukalapak = ["bukalapak".into(), "BUKA".into()];
+        assert_eq!(topics("Laba BUKA naik", &bukalapak), ["earnings"]);
+        assert!(topics("Bank buka cabang, laba naik", &bukalapak).is_empty());
     }
 
     #[test]

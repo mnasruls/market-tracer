@@ -8,7 +8,10 @@ use tokio::{
 };
 use tracing::{info, warn};
 
-use super::hub::{Hub, QuoteView};
+use super::{
+    hub::{Hub, QuoteView},
+    watchlist::Watchlist,
+};
 use crate::{
     domain::{
         alert::{Action, evaluate, message},
@@ -23,12 +26,12 @@ const DELIVERY_POLL: Duration = Duration::from_secs(2);
 const GIVE_UP_AFTER: TimeDelta = TimeDelta::hours(6);
 
 /// Checks every price update against the stored alerts.
-pub async fn watch(pool: PgPool, hub: Arc<Hub>, instruments: Vec<Instrument>, deliver: bool) {
+pub async fn watch(pool: PgPool, hub: Arc<Hub>, watchlist: Arc<Watchlist>, deliver: bool) {
     let mut updates = hub.subscribe();
     let mut views = hub.snapshot();
     loop {
         for view in views.drain(..) {
-            if let Err(error) = check(&pool, &view, &instruments, deliver).await {
+            if let Err(error) = check(&pool, &view, &watchlist.current(), deliver).await {
                 warn!(%error, symbol = view.quote.symbol, "checking alerts failed");
             }
         }

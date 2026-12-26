@@ -1,4 +1,4 @@
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use chrono::{DateTime, NaiveTime, TimeDelta, Utc};
 use chrono_tz::Asia::Jakarta;
@@ -7,6 +7,7 @@ use sqlx::PgPool;
 use tokio::time::{Instant, interval_at};
 use tracing::{info, warn};
 
+use super::watchlist::Watchlist;
 use crate::{
     domain::{
         event::jakarta_date,
@@ -26,6 +27,8 @@ const POLL: Duration = Duration::from_secs(5 * 60);
 /// Lets prices and news arrive first after a start.
 const START_DELAY: Duration = Duration::from_secs(3 * 60);
 const HEADLINES_PER_ASSET: i64 = 6;
+/// Shared by all assets, so a longer watchlist does not cost much more.
+const HEADLINES: usize = 60;
 const HEADLINE_AGE: TimeDelta = TimeDelta::hours(72);
 const EVENT_DAYS: TimeDelta = TimeDelta::days(7);
 const PAID_CALLS_PER_DAY: i64 = 2;
@@ -43,12 +46,12 @@ pub enum Outcome {
     Written,
 }
 
-pub async fn run(pool: PgPool, instruments: Vec<Instrument>, claude: Claude, limit: Decimal) {
+pub async fn run(pool: PgPool, watchlist: Arc<Watchlist>, claude: Claude, limit: Decimal) {
     let mut ticks = interval_at(Instant::now() + START_DELAY, POLL);
     let mut previous = Outcome::NothingToDo;
     loop {
         ticks.tick().await;
-        match write_due(&pool, &instruments, &claude, limit, Utc::now()).await {
+        match write_due(&pool, &watchlist.current(), &claude, limit, Utc::now()).await {
             Ok(outcome) => {
                 if outcome != previous {
                     info!(?outcome, "daily summary");
@@ -120,6 +123,8 @@ async fn gather(
 ) -> Result<Material, sqlx::Error> {
     let mut material = Material::default();
     let mut seen = HashMap::new();
+    let share = i64::try_from(HEADLINES / instruments.len().max(1)).unwrap_or_default();
+    let headlines = share.clamp(2, HEADLINES_PER_ASSET);
     for item in instruments {
         let candles =
             completed(database::daily_candles(pool, &item.symbol).await?, item.market, now);
@@ -136,7 +141,7 @@ async fn gather(
                 price_basis: item.history_basis.clone(),
             });
         }
-        for story in news::latest(pool, &[&item.symbol], HEADLINES_PER_ASSET).await? {
+        for story in news::latest(pool, &[&item.symbol], headlines).await? {
             if story.published_at < now - HEADLINE_AGE {
                 continue;
             }
@@ -156,8 +161,9 @@ async fn gather(
     let today = jakarta_date(now);
     for stored in events::between(pool, today, today + EVENT_DAYS).await? {
         let event = stored.event;
-        if event.is_upcoming(now) {
-            let item = instruments.iter().find(|item| Some(&item.symbol) == event.symbol.as_ref());
+        let item = instruments.iter().find(|item| Some(&item.symbol) == event.symbol.as_ref());
+        let tracked = event.symbol.is_none() || item.is_some();
+        if tracked && event.is_upcoming(now) {
             let (what, when) = event.describe(item);
             material.events.push(Source {
                 title: format!("{what}, {when}"),

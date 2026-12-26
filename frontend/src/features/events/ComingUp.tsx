@@ -13,7 +13,7 @@ export function ComingUp(props: {
 }) {
   const { instruments, asset, canAdd = false } = props;
   const calendar = useQuery(eventsQuery(asset?.symbol));
-  const stock = asset?.asset_class === "id_bank" || asset?.asset_class === "us_stock";
+  const stock = asset?.unit === "share";
   return (
     <section aria-labelledby="events-heading" className="mt-9">
       <h2 id="events-heading" className="mb-3 text-lg font-semibold">

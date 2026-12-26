@@ -8,6 +8,7 @@ import { ComparePage } from "./features/compare/ComparePage";
 import { Dashboard } from "./features/dashboard/Dashboard";
 import { Detail } from "./features/detail/Detail";
 import { PortfolioPage } from "./features/portfolio/PortfolioPage";
+import { WatchlistPage } from "./features/watchlist/WatchlistPage";
 import { useTheme } from "./lib/storage";
 
 export function App() {
@@ -38,6 +39,7 @@ export function App() {
           <Route path="asset/:symbol" element={<Detail theme={theme} />} />
           <Route path="compare" element={<ComparePage theme={theme} />} />
           {personal && <Route path="alerts" element={<AlertsPage />} />}
+          {personal && <Route path="watchlist" element={<WatchlistPage />} />}
           {personal && <Route path="portfolio" element={<PortfolioPage />} />}
           <Route path="*" element={features.isPending ? null : <NotFound />} />
         </Routes>

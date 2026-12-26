@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { featuresQuery } from "../../api/alerts";
 import { summaryQuery } from "../../api/summary";
 import { instrumentsQuery, marketsQuery, sparklinesQuery } from "../../api/client";
 import type { AssetClass, Instrument } from "../../api/types";
@@ -13,6 +15,7 @@ import { QuoteCard } from "./QuoteCard";
 
 const GROUPS: { title: string; classes: AssetClass[] }[] = [
   { title: "Indonesian banks", classes: ["id_bank"] },
+  { title: "Indonesian stocks", classes: ["id_stock"] },
   { title: "Crypto", classes: ["crypto"] },
   { title: "US stocks and gold", classes: ["us_stock", "gold"] },
 ];
@@ -22,6 +25,7 @@ export function Dashboard() {
   const markets = useQuery(marketsQuery);
   const sparklines = useQuery(sparklinesQuery);
   const summary = useQuery(summaryQuery);
+  const features = useQuery(featuresQuery);
   const [pins, togglePin] = usePins();
   const now = useNow();
 
@@ -69,17 +73,24 @@ export function Dashboard() {
       <ComingUp instruments={all} />
       {sections
         .filter(({ items }) => items.length > 0)
-        .map(({ title, items }) => (
+        .map(({ title, items }, index) => (
           <section key={title} className="mt-9" aria-label={title}>
-            <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+            <div className="mb-3 flex items-baseline justify-between gap-4">
+              <h2 className="text-lg font-semibold">{title}</h2>
+              {index === 0 && features.data?.personal && (
+                <Link to="/watchlist" className="text-sm font-medium hover:text-gold">
+                  Add or remove assets
+                </Link>
+              )}
+            </div>
             <ul
-              className={`grid gap-3 sm:grid-cols-2 ${items.length > 2 ? "lg:grid-cols-4" : ""}`}
+              className={`grid gap-3 sm:grid-cols-2 ${items.length === 2 ? "" : "lg:grid-cols-4"}`}
             >
               {items.map(card)}
             </ul>
           </section>
         ))}
-      <NewsSection />
+      <NewsSection instruments={all} />
     </>
   );
 }

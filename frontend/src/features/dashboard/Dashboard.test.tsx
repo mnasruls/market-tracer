@@ -159,3 +159,13 @@ it("shows the morning brief when there is one, and prices without it", async () 
   expect(await screen.findByRole("link", { name: "BTC" })).toBeInTheDocument();
   expect(screen.queryByText("Morning brief")).not.toBeInTheDocument();
 });
+
+it("links to the watchlist only when it can be changed", async () => {
+  show(healthy);
+  await screen.findByRole("link", { name: "BTC" });
+  const link = () => screen.queryByRole("link", { name: "Add or remove assets" });
+  expect(link()).not.toBeInTheDocument();
+  cleanup();
+  show({ ...healthy, "/features": { personal: true } });
+  await vi.waitFor(() => expect(link()).toHaveAttribute("href", "/watchlist"));
+});

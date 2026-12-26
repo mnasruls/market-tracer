@@ -36,10 +36,20 @@ impl TryFrom<String> for Market {
 impl Market {
     pub const ALL: [Self; 4] = [Self::Idx, Self::Nasdaq, Self::Gold, Self::Crypto];
 
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Idx => "idx",
+            Self::Nasdaq => "nasdaq",
+            Self::Crypto => "crypto",
+            Self::Gold => "gold",
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Idx => "Indonesia Stock Exchange",
-            Self::Nasdaq => "Nasdaq",
+            // NYSE and the other US exchanges keep the same hours and holidays.
+            Self::Nasdaq => "US stock exchanges",
             Self::Crypto => "Crypto",
             Self::Gold => "Gold",
         }

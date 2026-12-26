@@ -2,7 +2,7 @@
 
 A personal dashboard for tracking stock, crypto, and gold prices as they move.
 
-**Tracked:** BBRI, BBCA, BBNI, BMRI, NVDA, BTC, ETH, SOL, HYPE, and gold (XAU).
+**Tracked:** BBRI, BBCA, BBNI, BMRI, NVDA, BTC, ETH, SOL, HYPE, and gold (XAU) at first. Search for other Indonesian stocks, US stocks and ETFs, and Binance coins to track up to 30.
 
 - Crypto prices stream live. IDX prices are about 10 minutes late, and every price says so.
 - Candlestick charts from 1 day to 5 years.

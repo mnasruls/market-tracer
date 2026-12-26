@@ -7,7 +7,7 @@ Everything needed to run Market Tracer on your own computer and receive price al
 | Need | For | Required |
 |---|---|---|
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Both ways of running the app | Yes |
-| Claude API key | The daily AI summary ([step 7](#7-daily-ai-summary)). Costs money | No |
+| Claude API key | The daily AI summary ([step 8](#8-daily-ai-summary)). Costs money | No |
 | Telegram bot token and chat ID | Alerts on your phone ([step 3](#3-connect-telegram)) | No. Without them, alerts appear on the page only |
 | [Rust](https://rustup.rs) 1.98 and [Node](https://nodejs.org) 26 | Running the backend and frontend separately | Only for option B |
 | A PostgreSQL database | Same | Only for option B. Docker brings its own for option A |
@@ -135,14 +135,22 @@ What to expect:
    2026-03-02,XAU,buy,10,2400000,IDR,0,16750
    ```
 
-   Quantities are shares (not lots), coins, or grams of gold. Prices are per share, coin, or gram, without thousands separators. Dollar assets accept `IDR` or their own currency: `USDT` for crypto, `USD` for Nvidia and gold.
+   Quantities are shares (not lots), coins, or grams of gold. Prices are per share, coin, or gram, without thousands separators. Dollar assets accept `IDR` or their own currency: `USDT` for crypto, `USD` for US stocks and gold.
 3. Use **Export CSV** now and then to keep a copy.
 
-## 6. Event reminders
+## 6. Choose your assets
 
-Once Telegram is connected, reminders for rate decisions, dividends, and earnings arrive by themselves. No free source lists Indonesian dividends in advance, so add new ones under **Coming up** on the bank's page as soon as they are announced. Enter the ex-date, not the cum date.
+1. On the dashboard, choose **Add or remove assets**.
+2. Search by name or ticker, such as `Telkom`, `AAPL`, or `Cardano`, and press **Add**.
+3. The price appears within seconds, and the chart usually within a minute. News can take a few minutes.
 
-## 7. Daily AI summary
+You can track up to 30 assets. Removing one also deletes its alerts, but keeps its price history in case you add it again. An asset with transactions in your portfolio cannot be removed, and neither can gold, because it supplies the exchange rate.
+
+## 7. Event reminders
+
+Once Telegram is connected, reminders for rate decisions, dividends, and earnings arrive by themselves. No free source lists Indonesian dividends in advance, so add new ones under **Coming up** on the stock's page as soon as they are announced. Enter the ex-date, not the cum date.
+
+## 8. Daily AI summary
 
 Optional, and the only part that costs money: about $2 a month, and never more than the limit you set.
 
@@ -162,7 +170,7 @@ For a second safety net, also set a spending limit in the Console. Treat the key
 
 During the first week, compare each brief with the headlines it links to.
 
-## 8. Settings
+## 9. Settings
 
 | Variable | File | Meaning |
 |---|---|---|
@@ -170,13 +178,13 @@ During the first week, compare each brief with the headlines it links to.
 | `WEB_ADDR` | `.env` | Address the page is published on |
 | `DATABASE_URL`, `REDIS_URL` | `backend/.env` | Database and cache |
 | `BIND_ADDR`, `CORS_ORIGIN` | `backend/.env` | Backend address, and the frontend's address |
-| `PERSONAL_FEATURES` | Both | `true` switches on alerts and the portfolio |
+| `PERSONAL_FEATURES` | Both | `true` switches on alerts, the portfolio, and changes to the watchlist |
 | `WEB_ORIGINS` | Both | Every address you open the page at, separated by commas |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Both | Set both or neither |
 | `ANTHROPIC_API_KEY` | Both | Switches on the daily AI summary |
 | `SUMMARY_MONTHLY_LIMIT_USD` | Both | The most the summary may cost in a calendar month. `5` unless set |
 
-## 9. Problems
+## 10. Problems
 
 | Problem | Cause and fix |
 |---|---|

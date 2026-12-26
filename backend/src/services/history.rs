@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use reqwest::Client;
@@ -6,6 +6,7 @@ use sqlx::PgPool;
 use tokio::time::{Instant, interval, sleep};
 use tracing::{info, warn};
 
+use super::watchlist::{Watchlist, tick_or_change};
 use crate::{
     domain::{
         candle::{Candle, Interval},
@@ -31,22 +32,35 @@ enum SyncError {
 }
 
 /// Keeps candles current. A full sync runs at startup and daily, which also
-/// picks up stock-split adjustments to old prices.
-pub async fn run(pool: PgPool, client: Client, instruments: Vec<Instrument>) {
+/// picks up stock-split adjustments to old prices. An asset that was just added
+/// gets its own full sync right away.
+pub async fn run(pool: PgPool, client: Client, watchlist: Arc<Watchlist>) {
     let mut ticks = interval(SYNC_EVERY);
+    let mut changes = watchlist.subscribe();
+    let mut synced: HashSet<String> = HashSet::new();
     let mut last_full: Option<Instant> = None;
     loop {
-        ticks.tick().await;
-        let full = last_full.is_none_or(|at| at.elapsed() >= FULL_SYNC_EVERY);
+        let scheduled = tick_or_change(&mut ticks, &mut changes).await;
+        let full = scheduled && last_full.is_none_or(|at| at.elapsed() >= FULL_SYNC_EVERY);
         let now = Utc::now();
         let mut failures = 0;
-        for item in instruments.iter().filter(|item| full || item.market.is_active(now)) {
+        let instruments = watchlist.current();
+        synced.retain(|symbol| instruments.iter().any(|item| item.symbol == *symbol));
+        for item in instruments.iter() {
+            let whole = full || !synced.contains(&item.symbol);
+            if !whole && !(scheduled && item.market.is_active(now)) {
+                continue;
+            }
+            let failures_before = failures;
             for candle_interval in [Interval::Day, Interval::FiveMinutes] {
-                if let Err(error) = sync(&pool, &client, item, candle_interval, full, now).await {
+                if let Err(error) = sync(&pool, &client, item, candle_interval, whole, now).await {
                     failures += 1;
                     warn!(%error, symbol = item.symbol, interval = candle_interval.as_str(), "candle sync failed");
                 }
                 sleep(PAUSE_BETWEEN_CALLS).await;
+            }
+            if whole && failures == failures_before {
+                synced.insert(item.symbol.clone());
             }
         }
         if full {

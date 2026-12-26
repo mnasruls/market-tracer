@@ -26,11 +26,12 @@ use market_tracer::{
         market::Market,
         quote::{ChangeBasis, PriceBasis, Quote, Source},
     },
-    services::hub::Hub,
+    services::{hub::Hub, watchlist::Watchlist},
     storage::{cache::Cache, database},
 };
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
+use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 
@@ -48,9 +49,11 @@ pub async fn new_database() -> PgPool {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let base = env::var("TEST_DATABASE_URL")
         .unwrap_or_else(|_| "postgres://test:test@127.0.0.1:55432/market_tracer_test".into());
+    static CLEANED: OnceCell<()> = OnceCell::const_new();
     let stamp = Utc::now().timestamp_micros();
     let name = format!("t_{stamp}_{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let mut admin = PgConnection::connect(&base).await.expect("test Postgres is not running");
+    CLEANED.get_or_init(|| drop_old_databases(&base, stamp)).await;
     sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}")))
         .execute(&mut admin)
         .await
@@ -61,6 +64,27 @@ pub async fn new_database() -> PgPool {
     pool
 }
 
+/// Test databases live in memory, so leftovers of earlier runs would fill it.
+/// Recent ones may belong to tests that are running right now.
+async fn drop_old_databases(base: &str, now: i64) {
+    let mut admin = PgConnection::connect(base).await.unwrap();
+    let names: Vec<String> =
+        sqlx::query_scalar("SELECT datname FROM pg_database WHERE datname ~ '^t_[0-9]+_[0-9]+$'")
+            .fetch_all(&mut admin)
+            .await
+            .unwrap();
+    let ten_minutes = 10 * 60 * 1_000_000;
+    for name in names {
+        let created = name.split('_').nth(1).and_then(|part| part.parse::<i64>().ok());
+        if created.is_some_and(|created| now - created > ten_minutes) {
+            // Another test process may be dropping the same one.
+            let _ = sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name}")))
+                .execute(&mut admin)
+                .await;
+        }
+    }
+}
+
 pub async fn app_with(redis_url: &str) -> App {
     build(redis_url, None).await
 }
@@ -69,10 +93,10 @@ pub async fn build(redis_url: &str, personal: Option<Personal>) -> App {
     let pool = new_database().await;
     let hub = Arc::new(Hub::new());
     let shutdown = CancellationToken::new();
-    let instruments = database::active_instruments(&pool).await.unwrap();
+    let watchlist = Arc::new(Watchlist::load(&pool).await.unwrap());
     let cache = Cache::new(redis_url).unwrap();
     let state =
-        AppState::new(hub.clone(), pool.clone(), cache, instruments, shutdown.clone(), personal);
+        AppState::new(hub.clone(), pool.clone(), cache, watchlist, shutdown.clone(), personal);
     let router = api::router(state, Some("http://localhost:5173"), false)
         .unwrap()
         .layer(MockConnectInfo(SocketAddr::from(([10, 0, 0, 1], 1234))));

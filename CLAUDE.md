@@ -45,6 +45,7 @@ Docs describe only what exists. Clearly mark anything still planned.
 - Prices use `Decimal` or `NUMERIC`, never floats. In JSON they are strings. Only the indicator math in `domain/indicators.rs` and `domain/outlook.rs` uses `f64`.
 - Store times in UTC. Convert to local time only in the UI.
 - Every quote carries its source, data time, and freshness status.
+- The tracked assets change while the app runs. Read them from `services/watchlist.rs` in every round, never once at startup.
 - Access data sources only through `backend/src/providers/`. The frontend never calls external sources.
 - Rust: no `unwrap()` or `expect()` in runtime paths; `clippy` must be warning-free.
 - TypeScript: strict mode, no `any`.

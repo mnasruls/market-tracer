@@ -1,11 +1,12 @@
-use std::time::Duration;
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use reqwest::Client;
 use sqlx::PgPool;
-use tokio::time::{interval, sleep};
+use tokio::time::{Instant, interval, sleep, sleep_until};
 use tracing::{info, warn};
 
+use super::watchlist::Watchlist;
 use crate::{
     domain::{
         event::{Event, Kind, from_file, jakarta_date, missing_years},
@@ -22,12 +23,39 @@ const REMINDER_POLL: Duration = Duration::from_secs(60);
 const PAUSE_BETWEEN_CALLS: Duration = Duration::from_secs(1);
 
 /// Keeps the calendar current from our file, the Fed, and Yahoo.
-pub async fn run(pool: PgPool, client: Client, instruments: Vec<Instrument>) {
+pub async fn run(pool: PgPool, client: Client, watchlist: Arc<Watchlist>) {
+    let mut changes = watchlist.subscribe();
     loop {
+        changes.borrow_and_update();
+        let instruments = watchlist.current();
+        let mut known: HashSet<String> =
+            instruments.iter().map(|item| item.symbol.clone()).collect();
         let failures = refresh(&pool, &client, &instruments).await;
         info!(failures, "event calendar updated");
-        sleep(if failures == 0 { REFRESH } else { RETRY }).await;
+        let mut next = Instant::now() + if failures == 0 { REFRESH } else { RETRY };
+        loop {
+            tokio::select! {
+                () = sleep_until(next) => break,
+                Ok(()) = changes.changed() => {}
+            }
+            for item in watchlist.current().iter() {
+                if known.insert(item.symbol.clone())
+                    && let Err(error) = sync_dividends(&pool, &client, item).await
+                {
+                    warn!(%error, symbol = item.symbol, "dividends of a new asset failed");
+                    next = next.min(Instant::now() + RETRY);
+                }
+            }
+        }
     }
+}
+
+async fn sync_dividends(pool: &PgPool, client: &Client, item: &Instrument) -> anyhow::Result<()> {
+    if item.quote_source != "yahoo" {
+        return Ok(());
+    }
+    let events = dividends(client, item).await?;
+    Ok(store::sync(pool, Origin::Yahoo, &events, jakarta_date(Utc::now())).await?)
 }
 
 async fn refresh(pool: &PgPool, client: &Client, instruments: &[Instrument]) -> usize {
@@ -50,11 +78,7 @@ async fn refresh(pool: &PgPool, client: &Client, instruments: &[Instrument]) -> 
     };
     check("fed", from_fed.await);
     for item in instruments.iter().filter(|item| item.quote_source == "yahoo") {
-        let from_yahoo = async {
-            let events = dividends(client, item).await?;
-            Ok(store::sync(pool, Origin::Yahoo, &events, today).await?)
-        };
-        check(&item.symbol, from_yahoo.await);
+        check(&item.symbol, sync_dividends(pool, client, item).await);
         sleep(PAUSE_BETWEEN_CALLS).await;
     }
     match store::known_years(pool).await {
@@ -101,11 +125,11 @@ async fn dividends(client: &Client, item: &Instrument) -> Result<Vec<Event>, Pro
 }
 
 /// Queues reminders. Runs only with personal features on.
-pub async fn remind(pool: PgPool, instruments: Vec<Instrument>, deliver: bool) {
+pub async fn remind(pool: PgPool, watchlist: Arc<Watchlist>, deliver: bool) {
     let mut ticks = interval(REMINDER_POLL);
     loop {
         ticks.tick().await;
-        if let Err(error) = remind_due(&pool, &instruments, Utc::now(), deliver).await {
+        if let Err(error) = remind_due(&pool, &watchlist.current(), Utc::now(), deliver).await {
             warn!(%error, "event reminders failed");
         }
     }
@@ -124,6 +148,10 @@ pub async fn remind_due(
     for stored in events.iter().filter(|stored| stored.reminded_at.is_none()) {
         let event = &stored.event;
         let item = instruments.iter().find(|item| Some(&item.symbol) == event.symbol.as_ref());
+        if event.symbol.is_some() && item.is_none() {
+            // The asset is no longer tracked.
+            continue;
+        }
         if event.is_reminder_due(item.map(|item| item.market), now)
             && store::remind(pool, stored.id, &event.reminder(item), deliver).await?
         {

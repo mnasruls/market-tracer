@@ -27,7 +27,7 @@ pub async fn not_found() -> ApiError {
 }
 
 pub async fn instruments(State(state): State<AppState>) -> Json<Vec<Instrument>> {
-    Json(state.instruments.to_vec())
+    Json(state.watchlist.current().to_vec())
 }
 
 pub async fn quotes(State(state): State<AppState>) -> Json<Vec<QuoteView>> {
@@ -117,20 +117,22 @@ pub async fn candles(
     Ok(json_response(body))
 }
 
+pub(super) const SPARKLINES_KEY: &str = "sparklines";
+
 /// Closing prices of the latest day for every instrument, for small charts.
 pub async fn sparklines(State(state): State<AppState>) -> Result<Response, ApiError> {
-    const KEY: &str = "sparklines";
-    if let Some(cached) = state.cache.get(KEY).await {
+    if let Some(cached) = state.cache.get(SPARKLINES_KEY).await {
         return Ok(json_response(cached));
     }
+    let instruments = state.watchlist.current();
     let mut lines: BTreeMap<&str, Vec<Decimal>> = BTreeMap::new();
-    for item in state.instruments.iter() {
+    for item in instruments.iter() {
         let candles = database::candles(&state.pool, &item.symbol, item.market, Range::Day).await?;
         lines.insert(&item.symbol, thin(candles.iter().map(|candle| candle.close).collect()));
     }
     let body = serde_json::to_string(&lines)?;
     if lines.values().all(|line| !line.is_empty()) {
-        state.cache.set(KEY, &body, Some(Duration::from_secs(60))).await;
+        state.cache.set(SPARKLINES_KEY, &body, Some(Duration::from_secs(60))).await;
     }
     Ok(json_response(body))
 }

@@ -31,6 +31,8 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | `domain/event.rs`, `services/events.rs` | The event calendar and its reminders |
 | `data/events.csv` | Dates kept by hand |
 | `domain/summary.rs`, `services/summary.rs` | The daily summary: its instructions, the checks on its text, and when it is written |
+| `services/watchlist.rs` | The tracked assets, shared by the API and every job |
+| `domain/listing.rs`, `services/listing.rs` | Finding new assets and checking them |
 | `services/task.rs` | Restarts failed jobs; reconnect delays |
 | `storage/` | Postgres queries and the Redis cache |
 | `api/` | Routes, event stream, rate limits, errors |
@@ -49,6 +51,7 @@ The browser only talks to our backend. One set of background jobs feeds everyone
 | Past USD/IDR | Yahoo Finance | On request, to fill in the transaction form |
 | Fed meetings | federalreserve.gov calendar page | Daily |
 | Past dividends | Yahoo Finance | Daily |
+| Asset search | Yahoo Finance search, plus the list of Binance pairs for coins | Only when the owner searches or adds |
 | News | Google News RSS | Two searches per asset every 30 min |
 | Daily summary text | Claude API (`claude-opus-5-6`) through the official Rust SDK | Once a day, only with a key |
 
@@ -122,6 +125,18 @@ IDX and Nasdaq holidays are listed in `domain/holidays.rs`. **IDX is covered thr
 - At most two paid requests a day, at least 30 minutes apart. The second is made only when the first gives nothing usable. Requests the service refuses, or that never reach it, are free and may be repeated.
 - The prices per token are constants in `providers/claude.rs`. **Update them together with the model.** There is no automatic fallback to another model, because its price would break the limit.
 
+### Watchlist
+
+- The seed data has ten assets. The owner can add up to 30 in total: Indonesian stocks, US stocks and ETFs, and coins that trade against USDT on Binance.
+- `services/watchlist.rs` holds the current list. Jobs read it in every round and wake up when it changes, so prices, five years of history, dividends, and news of a new asset arrive without a restart. News can wait for a round that is already running.
+- Before an asset is added, its Yahoo chart must show a supported exchange and a price. Different coins can share a ticker, so a coin is accepted only when Yahoo's and Binance's prices are within 5% of each other.
+- Tickers can also clash between markets. The second one gets a suffix: `-ID`, `-US`, or `-COIN`. For example, with the coin SUI on the list, the US stock becomes `SUI-US`.
+- For the same reason, a fallback price from Hyperliquid is ignored when it is more than 20% from the last known price.
+- Names lose legal forms such as "Tbk" and "Inc.". News searches use the ticker and the name. A ticker counts only in capitals, because many are ordinary words. The settings are columns on `instruments` and can be tuned there.
+- Removing an asset hides it and deletes its alerts. Candles, news, and events are kept, and adding it again restores it with its old settings.
+- An asset with transactions cannot be removed, because the portfolio needs its price. Gold cannot be removed, because its job supplies the exchange rate.
+- The daily summary shares about 60 headlines among all assets, between 2 and 6 each, so a longer list costs little more.
+
 ### Portfolio
 
 - Only transactions are stored. `domain/portfolio.rs` replays them for every request, so holdings can never disagree with them.
@@ -159,6 +174,9 @@ Prices are decimal strings and times are UTC.
 | `POST /api/v1/alerts/test` | Sends a test message to Telegram |
 | `POST /api/v1/events` | Adds a dividend or earnings date for a stock |
 | `DELETE /api/v1/events/{id}` | Deletes a date the owner added |
+| `GET /api/v1/watchlist/search?q=` | Assets that could be added |
+| `POST /api/v1/watchlist` | Adds the asset with a `listing` from the search |
+| `DELETE /api/v1/watchlist/{symbol}` | Stops tracking an asset and deletes its alerts |
 | `GET /api/v1/portfolio` | Totals, holdings, exchange rate, and transactions |
 | `POST /api/v1/portfolio/transactions` | Records a purchase or sale |
 | `DELETE /api/v1/portfolio/transactions/{id}` | Deletes one |
@@ -168,11 +186,11 @@ Prices are decimal strings and times are UTC.
 | `GET /health/live`, `GET /health/ready` | Health. Redis is reported but optional |
 | `GET /metrics` | Prometheus text: open streams, seconds since each price |
 
-The alert and portfolio routes, and changes to events, exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
+The alert, portfolio, and watchlist routes, and changes to events, exist only with `PERSONAL_FEATURES=true`. nginx only proxies `/api/`, so health and metrics stay internal. Errors look like `{"error": "unknown symbol"}`.
 
 ## Data
 
-- `instruments`: display details plus which source supplies prices and history. To add an asset from an existing source, insert a row in a new migration.
+- `instruments`: display details, news settings, and which source supplies prices and history. Removed assets stay with `active = false`.
 - `candles`: 5-minute rows, pruned after 35 days, and daily rows, kept forever. Longer bins are computed in SQL.
 - `news`: one row per asset and headline, pruned after 60 days.
 - `alerts`: at most 50 rows, with their armed state.
@@ -195,6 +213,7 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 | `features/detail/` | Asset page, chart, data table |
 | `features/alerts/` | Alert form and the alerts page |
 | `features/events/` | Upcoming dates and the form to add one |
+| `features/watchlist/` | Searching, adding, and removing assets |
 | `features/summary/` | The morning brief on the dashboard |
 | `features/portfolio/` | Portfolio page, transaction form, import and export |
 | `components/`, `lib/` | Shared UI, formatting, theme, and pins |
@@ -209,9 +228,9 @@ The alert and portfolio routes, and changes to events, exist only with `PERSONAL
 
 ## Security
 
-- Per client: 120 requests a minute and 10 event streams. In total: 200 streams.
-- Symbols and ranges are checked against known values. Users never influence outbound URLs.
-- Alert and portfolio routes require a `Host` from `WEB_ORIGINS`, which stops DNS rebinding. Writes also require a matching `Origin`, which stops other websites from writing through the owner's browser. Neither replaces a login: anyone who can open the page can see the portfolio and manage alerts. Their responses are never cached.
+- Per client: 120 requests a minute, 20 asset searches and additions a minute, and 10 event streams. In total: 200 streams.
+- Symbols and ranges are checked against known values. The only user input in outbound requests is the asset search text, sent as an encoded parameter, and a listing name that must match a strict pattern. Both go to fixed hosts and need personal features.
+- Alert, portfolio, and watchlist routes require a `Host` from `WEB_ORIGINS`, which stops DNS rebinding. Writes also require a matching `Origin`, which stops other websites from writing through the owner's browser. Neither replaces a login: anyone who can open the page can see the portfolio and manage alerts. Their responses are never cached.
 - Telegram messages go only to the chat in the settings. The bot token is part of Telegram's URLs, so URLs are removed from request errors.
 - Headlines are untrusted text, and one could try to instruct the model that writes the summary. The model has no tools, its text is checked as described above, and the page shows it as plain text. The API key stays in the backend.
 - Request bodies are limited to 1 KB, except for the CSV import.

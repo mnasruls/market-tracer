@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use chrono::{TimeDelta, Utc};
 use reqwest::Client;
@@ -6,11 +6,8 @@ use sqlx::PgPool;
 use tokio::time::{interval, sleep};
 use tracing::{info, warn};
 
-use crate::{
-    domain::{instrument::Instrument, news::topics},
-    providers::news as feed,
-    storage::news as store,
-};
+use super::watchlist::{Watchlist, tick_or_change};
+use crate::{domain::news::topics, providers::news as feed, storage::news as store};
 
 const POLL: Duration = Duration::from_secs(30 * 60);
 const PAUSE_BETWEEN_CALLS: Duration = Duration::from_secs(2);
@@ -20,12 +17,19 @@ const RISK_WORDS: &str = "(quantum OR hack OR lawsuit OR regulation OR ban)";
 const RISK_WORDS_GOLD: &str = "(Fed OR inflation OR \"central bank\" OR dollar OR tariff)";
 const RISK_WORDS_ID: &str = "(OJK OR \"suku bunga\" OR dividen OR laba OR asing)";
 
-pub async fn run(pool: PgPool, client: Client, instruments: Vec<Instrument>) {
+pub async fn run(pool: PgPool, client: Client, watchlist: Arc<Watchlist>) {
     let mut ticks = interval(POLL);
+    let mut changes = watchlist.subscribe();
+    let mut searched: HashSet<String> = HashSet::new();
     loop {
-        ticks.tick().await;
+        let scheduled = tick_or_change(&mut ticks, &mut changes).await;
+        let instruments = watchlist.current();
         let mut added = 0;
         for item in instruments.iter().filter(|item| !item.news_query.is_empty()) {
+            // After a change, only the new assets are searched.
+            if !searched.insert(item.symbol.clone()) && !scheduled {
+                continue;
+            }
             let risk = match (item.asset_class.as_str(), item.news_language.as_str()) {
                 ("gold", _) => RISK_WORDS_GOLD,
                 (_, "id") => RISK_WORDS_ID,

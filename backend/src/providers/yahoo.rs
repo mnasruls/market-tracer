@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, NaiveDate, TimeDelta, TimeZone, Utc};
 use reqwest::Client;
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, prelude::FromPrimitive};
 use serde::Deserialize;
 
 use super::{ProviderError, decimal, http::fetch_json};
 use crate::domain::{
     candle::{Candle, Interval},
     instrument::Instrument,
+    listing::Listing,
     quote::{ChangeBasis, PriceBasis, Quote, Source, change_from},
 };
 
@@ -57,6 +58,11 @@ struct Meta {
     regular_market_volume: Option<u64>,
     chart_previous_close: Option<f64>,
     gmtoffset: i64,
+    symbol: Option<String>,
+    exchange_name: Option<String>,
+    instrument_type: Option<String>,
+    long_name: Option<String>,
+    short_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -128,6 +134,22 @@ fn first_chart(response: Response) -> Result<Chart, ProviderError> {
 }
 
 impl Chart {
+    /// What the chart is about.
+    pub fn listing(&self) -> Option<Listing> {
+        Some(Listing {
+            id: self.meta.symbol.clone()?,
+            exchange: self.meta.exchange_name.clone()?,
+            kind: self.meta.instrument_type.clone()?,
+            long_name: self.meta.long_name.clone(),
+            short_name: self.meta.short_name.clone(),
+        })
+    }
+
+    /// The price without rounding. Some coins cost far less than a cent.
+    pub fn exact_price(&self) -> Option<Decimal> {
+        Decimal::from_f64(self.meta.regular_market_price)
+    }
+
     pub fn price(&self) -> Option<Decimal> {
         decimal(self.meta.regular_market_price)
     }
@@ -284,6 +306,16 @@ mod tests {
         assert_eq!(quote.change_pct, Some(Decimal::new(673, 3)));
         assert_eq!(quote.volume, Some(143_867_200.into()));
         assert!(quote.delayed);
+    }
+
+    #[test]
+    fn describes_the_listing() {
+        let telkom = chart(include_str!("../../tests/fixtures/yahoo_tlkm.json"));
+        let listing = telkom.listing().unwrap();
+        assert_eq!((listing.id.as_str(), listing.exchange.as_str()), ("TLKM.JK", "JKT"));
+        assert_eq!(listing.name(), "Telkom Indonesia");
+        let pepe = chart(include_str!("../../tests/fixtures/yahoo_pepe.json"));
+        assert_eq!(pepe.exact_price().unwrap().to_string(), "0.00000389");
     }
 
     #[test]

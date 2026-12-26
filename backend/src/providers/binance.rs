@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use chrono::{DateTime, TimeZone, Utc};
 use futures_util::{Stream, StreamExt};
@@ -20,6 +20,8 @@ use crate::domain::{
 
 // The market-data-only hosts. The main binance.com hosts are blocked on some networks.
 const REST_URL: &str = "https://data-api.binance.vision/api/v3/klines";
+const PRICES_URL: &str = "https://data-api.binance.vision/api/v3/ticker/price";
+const PAIR_URL: &str = "https://data-api.binance.vision/api/v3/exchangeInfo";
 const STREAM_URL: &str = "wss://data-stream.binance.vision/stream?streams=";
 const KLINE_LIMIT: usize = 1000;
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -144,6 +146,50 @@ fn to_candle(kline: Kline) -> Result<Candle, ProviderError> {
     })
 }
 
+#[derive(Deserialize)]
+struct PairPrice {
+    symbol: String,
+    price: Decimal,
+}
+
+/// The latest price of every coin that trades against USDT.
+pub async fn usdt_prices(client: &Client) -> Result<HashMap<String, Decimal>, ProviderError> {
+    let prices: Vec<PairPrice> = fetch_json(client.get(PRICES_URL)).await?;
+    Ok(prices
+        .into_iter()
+        .filter_map(|item| Some((item.symbol.strip_suffix("USDT")?.to_owned(), item.price)))
+        .collect())
+}
+
+#[derive(Deserialize)]
+struct ExchangeInfo {
+    symbols: Vec<Pair>,
+}
+
+#[derive(Deserialize)]
+struct Pair {
+    status: String,
+    filters: Vec<Filter>,
+}
+
+#[derive(Deserialize)]
+struct Filter {
+    #[serde(rename = "tickSize")]
+    tick_size: Option<Decimal>,
+}
+
+/// How many decimals a pair is priced in, or none when it is not trading.
+pub async fn price_decimals(client: &Client, pair: &str) -> Result<Option<i16>, ProviderError> {
+    let info = fetch_json(client.get(PAIR_URL).query(&[("symbol", pair)])).await?;
+    Ok(trading_decimals(info))
+}
+
+fn trading_decimals(info: ExchangeInfo) -> Option<i16> {
+    let pair = info.symbols.into_iter().find(|pair| pair.status == "TRADING")?;
+    let tick = pair.filters.into_iter().find_map(|filter| filter.tick_size)?;
+    i16::try_from(tick.normalize().scale().min(8)).ok()
+}
+
 /// Fetches every candle since `since`, following pages.
 pub async fn fetch_candles(
     client: &Client,
@@ -195,6 +241,14 @@ mod tests {
     #[test]
     fn rejects_unrelated_messages() {
         assert!(parse_ticker(r#"{"result":null,"id":1}"#).is_err());
+    }
+
+    #[test]
+    fn reads_the_decimals_of_a_trading_pair() {
+        let json = include_str!("../../tests/fixtures/binance_exchange_info.json");
+        assert_eq!(trading_decimals(serde_json::from_str(json).unwrap()), Some(8));
+        let halted = json.replace("\"TRADING\"", "\"BREAK\"");
+        assert_eq!(trading_decimals(serde_json::from_str(&halted).unwrap()), None);
     }
 
     #[test]

@@ -54,6 +54,14 @@ impl Cache {
         }
     }
 
+    pub async fn forget(&self, key: &str) {
+        let mut connection = self.connection.clone();
+        let result: redis::RedisResult<()> = connection.del(key).await;
+        if let Err(error) = result {
+            debug!(%error, key, "cache delete failed");
+        }
+    }
+
     pub async fn set(&self, key: &str, value: &str, ttl: Option<Duration>) {
         let mut connection = self.connection.clone();
         let result: redis::RedisResult<()> = match ttl {
